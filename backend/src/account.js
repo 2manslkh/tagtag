@@ -9,23 +9,6 @@ export async function deleteAccountData(adapter, uid, now = Math.floor(Date.now(
         if (!challenges.length) break;
         for (const challenge of challenges) await adapter.delete('walletChallenges', challenge.id);
     }
-    for (const field of ['userId', 'authorId']) for (const state of ['waiting', 'queued', 'delayed']) {
-        for (;;) {
-            const jobs = await adapter.query('nftMints', [[field, '==', uid], ['state', '==', state]], 200);
-            let cancelled = 0;
-            for (const job of jobs) {
-                if (job.rawTransaction) continue;
-                await adapter.transaction(async tx => {
-                    const current = await tx.get('nftMints', job.id);
-                    if (current?.state === state && !current.rawTransaction) {
-                        await tx.set('nftMints', job.id, { ...current, state: 'cancelled', cancelledAt: now });
-                        cancelled++;
-                    }
-                });
-            }
-            if (jobs.length < 200 || !cancelled) break;
-        }
-    }
     for (;;) {
         const authored = await adapter.query('stickers', [['authorId', '==', uid]], 200);
         if (!authored.length) break;

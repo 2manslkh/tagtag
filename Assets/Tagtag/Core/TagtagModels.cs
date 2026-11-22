@@ -38,16 +38,6 @@ namespace Tagtag
         public string note;
         public long collectedAt;
         public bool unavailable;
-        public NftStatus nft;
-    }
-    [Serializable] public sealed class NftStatus
-    {
-        public string status, contractAddress, tokenId, transactionHash;
-        public int chainId;
-    }
-    [Serializable] public sealed class NftTransfer
-    {
-        public string stickerId, contractAddress, tokenId, recipient, transactionHash, status, message;
     }
     [Serializable] public sealed class SpatialSnapshot
     {
@@ -83,8 +73,6 @@ namespace Tagtag
     [Serializable] public sealed class ServiceConfiguration
     {
         public string apiBaseUrl, firebaseApiKey, googleClientId, googleReversedClientId;
-        public bool nftEnabled;
-        public string thirdwebClientId;
         public bool Configured => !string.IsNullOrEmpty(apiBaseUrl) && !string.IsNullOrEmpty(firebaseApiKey);
     }
     [Serializable] public sealed class StickerDesign
@@ -126,10 +114,6 @@ namespace Tagtag
         public bool busy, discoveryLoading, nearbyLoading, accountOpen, servicesConfigured, hasPendingPublication;
         public bool capturingSpot, hasCapturedSpot;
         public bool locationSettingsRequired;
-        public bool nftEnabled;
-        public string walletAddress = "", walletStatus = "";
-        public List<NftTransfer> nftTransfers = new List<NftTransfer>();
-        public bool nftDeletionAcknowledged;
     }
     public interface IArExperience
     {
@@ -229,11 +213,5 @@ namespace Tagtag
         void RefreshPlacements();
         void LoadMorePlacements();
         void OpenPlacedLocation(StickerSummary sticker);
-    }
-    public interface INftTransferController
-    {
-        void TransferNft(string stickerId, string recipient);
-        void RefreshNftTransfers();
-        void AcknowledgeNftLoss(bool acknowledged);
     }
 }

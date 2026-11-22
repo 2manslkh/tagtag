@@ -1,1 +1,1 @@
-{"name":"Tagtag.Services","rootNamespace":"Tagtag.Services","references":["Tagtag.Core","Tagtag.Blockchain"]}
+{"name":"Tagtag.Services","rootNamespace":"Tagtag.Services","references":["Tagtag.Core"]}

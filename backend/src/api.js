@@ -1,16 +1,10 @@
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { getAddress, isHex, recoverMessageAddress } from 'viem';
+import { createHash, randomUUID } from 'node:crypto';
 import { distanceMeters, geohash, neighboringCells } from './geo.js';
 import { deleteAccountData as removeAccountData } from './account.js';
 import { inspectDesignImage, MAX_DESIGN_BYTES, MAX_DESIGN_EDGE } from './design-image.js';
 
 const MAX_MAP = 16 * 1024 * 1024;
-const PRESET_NFT_VARIANTS = new Map([
-    ['taggi-1', 0], ['taggi-2', 1], ['taggi-3', 2], ['taggi-4', 3],
-    ['taggi-5', 0], ['taggi-6', 0], ['taggi-7', 0], ['taggi-8', 0],
-    ['taggi-9', 0], ['taggi-10', 0], ['taggi-11', 0], ['taggi-12', 0],
-    ['taggi-13', 0]
-]);
+const PRESETS = new Set(Array.from({ length: 13 }, (_, index) => `taggi-${index + 1}`));
 const MAX_BODY = 32768;
 const DISCOVERY_SECONDS = 300;
 const NEARBY_METERS = 2000;
@@ -78,14 +72,8 @@ async function bodyJson(request) {
     }
 }
 
-export function createApi({ adapter, now = () => Math.floor(Date.now() / 1000), ids = randomUUID, deleteAccountData = removeAccountData,
-    nft = { enabled: false } }) {
+export function createApi({ adapter, now = () => Math.floor(Date.now() / 1000), ids = randomUUID, deleteAccountData = removeAccountData }) {
     if (!adapter) throw new Error('Adapter required');
-    if (nft.enabled && (nft.chainId !== 11155111 || !nft.contractAddress || !nft.domain)) throw new Error('Invalid NFT configuration');
-    const tokenId = nft.tokenId || (() => BigInt(`0x${randomBytes(32).toString('hex')}`).toString());
-    const walletStatus = address => ({ enabled: !!nft.enabled, address: address || '', chainId: 11155111 });
-    const nftStatus = job => job && ({ status: job.state === 'confirmed' ? 'confirmed' : job.state === 'cancelled' ? 'cancelled' : job.state === 'delayed' ? 'delayed' : 'pending',
-        chainId: job.chainId, contractAddress: job.contractAddress, tokenId: job.tokenId, transactionHash: job.transactionHash || '' });
     const limits = new Map();
     const rateLimit = (scope, key, max, seconds) => {
         const timestamp = now();
@@ -151,15 +139,12 @@ export function createApi({ adapter, now = () => Math.floor(Date.now() / 1000), 
     };
     const collected = async (uid, id, collectedAt) => {
         const sticker = await adapter.get('stickers', id);
-        const collectionId = digest(`${uid}\0${id}`);
-        const job = nft.enabled ? await adapter.get('nftMints', collectionId) : null;
         const blocked = sticker && await isBlocked(uid, sticker.authorId);
         const authorDeleted = sticker && (await adapter.get('accounts', sticker.authorId))?.deleted;
         const unavailable = !sticker || sticker.status === 'removed' || sticker.status === 'deleted' || blocked || authorDeleted;
-        return sticker ? { ...(unavailable ? summary(sticker) : await visibleSummary(sticker)), note: unavailable ? '' : sticker.note, collectedAt, unavailable: !!unavailable,
-            ...(job ? { nft: nftStatus(job) } : {}) } : {
+        return sticker ? { ...(unavailable ? summary(sticker) : await visibleSummary(sticker)), note: unavailable ? '' : sticker.note, collectedAt, unavailable: !!unavailable } : {
             id, presetId: '', authorId: '', authorName: '', place: '', teaser: '', latitude: 0, longitude: 0, revision: 0, createdAt: 0,
-            note: '', collectedAt, unavailable: true, ...(job ? { nft: nftStatus(job) } : {})
+            note: '', collectedAt, unavailable: true
         };
     };
     const send = (response, status, data) => {
@@ -218,60 +203,6 @@ export function createApi({ adapter, now = () => Math.floor(Date.now() / 1000), 
             }
 
             const user = await auth(request);
-            if (method === 'GET' && path === '/v1/wallet') {
-                const wallet = nft.enabled ? await adapter.get('wallets', user.uid) : null;
-                return send(response, 200, walletStatus(wallet?.address));
-            }
-            if (method === 'POST' && path === '/v1/wallet/challenge') {
-                if (!nft.enabled) throw new ApiError(503, 'not_configured', 'Wallet unavailable');
-                rateLimit('walletChallenge', user.uid, 10, 300);
-                const input = (await bodyJson(request)).address;
-                let address;
-                try { address = getAddress(input); } catch { bad('address is invalid'); }
-                const challengeId = ids();
-                const expiresAt = now() + 300;
-                const message = `${nft.domain} wants to bind a tagtag souvenir wallet.\nPurpose: bind wallet\nAddress: ${address}\nChain ID: 11155111\nChallenge: ${challengeId}\nExpires At: ${expiresAt}`;
-                await adapter.set('walletChallenges', challengeId, { id: challengeId, uid: user.uid, address, message, expiresAt, used: false });
-                return send(response, 200, { challengeId, message, expiresAt });
-            }
-            if (method === 'POST' && path === '/v1/wallet/bind') {
-                if (!nft.enabled) throw new ApiError(503, 'not_configured', 'Wallet unavailable');
-                rateLimit('walletBind', user.uid, 10, 300);
-                const input = await bodyJson(request);
-                const challengeId = text(input.challengeId, 128, 'challengeId');
-                if (!isHex(input.signature, { strict: true }) || input.signature.length !== 132) bad('signature is invalid');
-                const challenge = await adapter.get('walletChallenges', challengeId);
-                if (!challenge || challenge.uid !== user.uid || challenge.used || challenge.expiresAt <= now()) denied();
-                let recovered;
-                try { recovered = await recoverMessageAddress({ message: challenge.message, signature: input.signature }); }
-                catch { denied(); }
-                if (recovered.toLowerCase() !== challenge.address.toLowerCase()) denied();
-                await adapter.transaction(async tx => {
-                    const current = await tx.get('walletChallenges', challengeId);
-                    if (!current || current.uid !== user.uid || current.used || current.expiresAt <= now()) conflict('Challenge already consumed');
-                    if ((await tx.get('accounts', user.uid))?.deleted) denied();
-                    if (await tx.get('wallets', user.uid)) conflict('Wallet already bound');
-                    const key = current.address.toLowerCase();
-                    if (await tx.get('walletAddresses', key)) conflict('Address already bound');
-                    await tx.set('walletChallenges', challengeId, { ...current, used: true });
-                    await tx.set('wallets', user.uid, { id: user.uid, address: current.address, boundAt: now() });
-                    await tx.set('walletAddresses', key, { id: key, uid: user.uid });
-                });
-                try {
-                    for (;;) {
-                        const waiting = await adapter.query('nftMints', [['userId', '==', user.uid], ['state', '==', 'waiting']], 200);
-                        for (const job of waiting) await adapter.transaction(async tx => {
-                            const [current, wallet] = await Promise.all([tx.get('nftMints', job.id), tx.get('wallets', user.uid)]);
-                            if (current?.state === 'waiting') await tx.set('nftMints', job.id, { ...current, state: 'queued',
-                                recipient: wallet.address, nextAttemptAt: now() });
-                        });
-                        if (waiting.length < 200) break;
-                    }
-                } catch {
-                    // Binding is durable; the scheduled worker resumes any waiting jobs.
-                }
-                return send(response, 200, walletStatus(challenge.address));
-            }
             if (method === 'GET' && path === '/v1/designs') {
                 rateLimit('designs', user.uid, 60, 60);
                 const entries = await adapter.query('designs', [['ownerId', '==', user.uid], ['status', '==', 'ready']], 100);
@@ -376,7 +307,7 @@ export function createApi({ adapter, now = () => Math.floor(Date.now() / 1000), 
                 const hasPreset = typeof data.presetId === 'string' && data.presetId.length > 0;
                 const hasDesign = typeof data.designId === 'string' && data.designId.length > 0;
                 if (hasPreset === hasDesign) bad('Exactly one presetId or designId is required');
-                if (hasPreset && !PRESET_NFT_VARIANTS.has(data.presetId)) bad('presetId is invalid');
+                if (hasPreset && !PRESETS.has(data.presetId)) bad('presetId is invalid');
                 if (hasDesign && !/^[a-f0-9]{64}$/.test(data.designId)) bad('designId is invalid');
                 const point = publicationLocation(data);
                 const input = {
@@ -489,20 +420,7 @@ export function createApi({ adapter, now = () => Math.floor(Date.now() / 1000), 
                     if (!discovery || discovery.userId !== user.uid || discovery.stickerId !== id || discovery.expiresAt < now()) denied();
                     if (distanceMeters(point, sticker) > data.location.accuracyMeters + 100) denied();
                     const timestamp = now();
-                    const wallet = nft.enabled ? await tx.get('wallets', user.uid) : null;
                     await tx.set('collections', collectionId, { id: collectionId, userId: user.uid, stickerId: id, collectedAt: timestamp });
-                    if (nft.enabled) {
-                        const freshTokenId = tokenId();
-                        if (typeof freshTokenId !== 'string' || !/^(0|[1-9][0-9]*)$/.test(freshTokenId) ||
-                            BigInt(freshTokenId) >= 2n ** 256n) throw new Error('Invalid token ID generator');
-                        await tx.set('nftMints', collectionId, { id: collectionId, userId: user.uid, stickerId: id,
-                            // Custom artwork remains private; its souvenir uses the generic first Taggi preset.
-                            authorId: sticker.authorId, tokenId: freshTokenId,
-                            preset: sticker.designId ? 0 : (PRESET_NFT_VARIANTS.get(sticker.presetId) ?? 0),
-                            chainId: 11155111, contractAddress: nft.contractAddress,
-                            recipient: wallet?.address || '', state: wallet ? 'queued' : 'waiting',
-                            createdAt: timestamp, nextAttemptAt: timestamp, attempts: 0, transactionHash: '' });
-                    }
                     return { collectedAt: timestamp, isNew: true };
                 });
                 return send(response, 200, { sticker: await collected(user.uid, id, outcome.collectedAt), isNew: outcome.isNew });

@@ -36,21 +36,6 @@ test('cleanup resumes data removal for an account whose Auth identity is already
     assert.equal((await adapter.get('accounts', 'alice')).cleaned, true);
 });
 
-test('account cleanup removes wallet challenge and cancels unsigned mint, retaining signed reconciliation', async () => {
-    const adapter = new MemoryAdapter();
-    await adapter.set('wallets', 'alice', { id: 'alice', address: '0x1111111111111111111111111111111111111111' });
-    await adapter.set('walletAddresses', '0x1111111111111111111111111111111111111111', { uid: 'alice' });
-    await adapter.set('walletChallenges', 'challenge', { id: 'challenge', uid: 'alice' });
-    await adapter.set('nftMints', 'unsigned', { id: 'unsigned', userId: 'alice', state: 'waiting', recipient: '' });
-    await adapter.set('nftMints', 'signed', { id: 'signed', userId: 'alice', state: 'submitted', rawTransaction: '0xabc' });
-    await deleteAccountData(adapter, 'alice', 10000);
-    assert.equal(await adapter.get('wallets', 'alice'), null);
-    assert.equal(await adapter.get('walletChallenges', 'challenge'), null);
-    assert.equal((await adapter.get('walletAddresses', '0x1111111111111111111111111111111111111111')).uid, undefined);
-    assert.equal((await adapter.get('nftMints', 'unsigned')).state, 'cancelled');
-    assert.equal((await adapter.get('nftMints', 'signed')).rawTransaction, '0xabc');
-});
-
 test('cleanup removes abandoned design uploads and releases active slots', async () => {
     const adapter = new MemoryAdapter();
     await adapter.set('designs', 'old-design', { id: 'old-design', ownerId: 'alice', status: 'pending', createdAt: 1, references: 0 });
