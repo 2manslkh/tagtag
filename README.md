@@ -12,7 +12,7 @@ Apple or Google sign-in is required to enter the app. Returning authenticated se
 
 ## Stack
 
-Unity `6000.5.5f1`, UI Toolkit, AR Foundation/ARKit, native MapKit and AuthenticationServices, Firebase Authentication, Firestore, private Cloud Storage, and a Node.js API on Cloud Run. See [PRODUCT.md](PRODUCT.md) and the [API contract](docs/plans/tagtag-api-contract.md).
+Unity `6000.5.5f1`, UI Toolkit, AR Foundation/ARKit, native MapKit and AuthenticationServices, Firebase Authentication, Supabase Postgres in Tokyo, private Google Cloud Storage, and a Node.js API on Cloud Run. See [PRODUCT.md](PRODUCT.md) and the [API contract](docs/plans/tagtag-api-contract.md).
 
 ## Development
 

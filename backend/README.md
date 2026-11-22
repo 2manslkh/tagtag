@@ -1,5 +1,10 @@
 # tagtag API
 
+Production stores application records in the private `tagtag.documents` table in Tokyo Supabase Postgres. The API and daily cleanup job both read `TAGTAG_DATABASE_URL` from Google Secret Manager. The database login has access only to the application schema. Firebase Authentication still verifies Apple and Google sessions, and the original Firebase UID identifies owners and collectors. AR maps and artwork stay in private Google Cloud Storage. Firestore is retained as the pre-cutover snapshot and for emulator tests.
+
+Initialize the Postgres schema with `src/database.sql`. Use the Tokyo transaction pooler with the published Supabase CA bundled in `src/supabase-root.crt`. Never route production back to the Firestore snapshot without reconciling writes made in Postgres.
+
+
 Node 22+ service for the shared sticker map. Cloud Run can build the included Node 24 Dockerfile. The service starts only when `GOOGLE_CLOUD_PROJECT`, `TAGTAG_MAP_BUCKET`, and `FIREBASE_API_KEY` are set. Firebase Authentication, Firestore, and private Cloud Storage use application default credentials. `FIREBASE_API_KEY` is the public Firebase web API key used by the operator sign-in page and the requesting user's own `accounts:delete` call. `FIREBASE_AUTH_DOMAIN` is optional and defaults to `<PROJECT_ID>.firebaseapp.com`. Do not put service account keys or user tokens in the repository.
 
 ## Local verification
