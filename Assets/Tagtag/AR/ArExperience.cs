@@ -421,11 +421,10 @@ namespace Tagtag.AR
             GeometryUtility.CalculateFrustumPlanes(camera, frustumPlanes);
             foreach (var plane in planes.trackables)
             {
-                if (plane.trackingState != TrackingState.Tracking || plane.subsumedBy != null ||
-                    plane.boundary.Length < 3) continue;
+                if (plane.trackingState != TrackingState.Tracking || plane.subsumedBy != null) continue;
                 if (!surfaceHatches.TryGetValue(plane.trackableId, out var hatch) || hatch.Renderer == null)
                 {
-                    var hatchObject = Child("Placement surface hatch", plane.transform);
+                    var hatchObject = Child("Placement surface hatch", plane.transform.parent);
                     var filter = hatchObject.AddComponent<MeshFilter>();
                     filter.sharedMesh = new Mesh { name = "Placement surface polygon" };
                     filter.sharedMesh.MarkDynamic();
@@ -438,7 +437,15 @@ namespace Tagtag.AR
                 }
                 removedHatches.Remove(plane.trackableId);
                 var valid = hatchMeshBuilder.Rebuild(plane.boundary, hatch.Mesh);
-                var inView = valid && GeometryUtility.TestPlanesAABB(frustumPlanes, hatch.Renderer.bounds);
+                if (valid)
+                {
+                    // Commit the pose with the boundary sampled in that coordinate system.
+                    hatch.Object.transform.SetPositionAndRotation(plane.transform.position, plane.transform.rotation);
+                    hatch.Object.transform.localScale = plane.transform.localScale;
+                    hatch.LastValidAt = Time.unscaledTime;
+                }
+                var inView = Time.unscaledTime - hatch.LastValidAt <= 0.3f &&
+                    GeometryUtility.TestPlanesAABB(frustumPlanes, hatch.Renderer.bounds);
                 hatch.Renderer.enabled = show && hatchMaterial != null && inView;
                 visible |= inView;
             }
@@ -457,6 +464,7 @@ namespace Tagtag.AR
             public readonly GameObject Object;
             public readonly Mesh Mesh;
             public readonly MeshRenderer Renderer;
+            public float LastValidAt = float.NegativeInfinity;
 
             public SurfaceHatch(GameObject hatchObject, Mesh mesh, MeshRenderer renderer)
             {

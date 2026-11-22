@@ -41,7 +41,7 @@ namespace Tagtag.AR.Tests
         }
 
         [Test]
-        public void RebuiltBoundaryRemovesOldTriangles()
+        public void IncompleteBoundaryPreservesLastValidTabletop()
         {
             var builder = new PlaneHatchMesh();
             var mesh = new Mesh();
@@ -52,9 +52,12 @@ namespace Tagtag.AR.Tests
                     Vector2.zero, Vector2.right, Vector2.one, Vector2.up
                 }, Allocator.Temp))
                     Assert.That(builder.Rebuild(square, mesh), Is.True);
+                var originalVertices = mesh.vertices;
+                var originalTriangles = mesh.triangles;
                 using (var invalid = new NativeArray<Vector2>(new[] { Vector2.zero, Vector2.right }, Allocator.Temp))
                     Assert.That(builder.Rebuild(invalid, mesh), Is.False);
-                Assert.That(mesh.triangles, Is.Empty);
+                Assert.That(mesh.vertices, Is.EqualTo(originalVertices));
+                Assert.That(mesh.triangles, Is.EqualTo(originalTriangles));
             }
             finally { Object.DestroyImmediate(mesh); }
         }

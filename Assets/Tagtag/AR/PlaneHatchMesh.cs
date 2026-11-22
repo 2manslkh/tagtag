@@ -39,7 +39,6 @@ namespace Tagtag.AR
                 }
                 else i++;
             }
-            mesh.Clear();
             if (points.Count < 3) return false;
 
             var signedArea = 0f;
@@ -84,6 +83,7 @@ namespace Tagtag.AR
             triangles.Add(remaining[0]);
             triangles.Add(remaining[1]);
             triangles.Add(remaining[2]);
+            mesh.Clear();
             mesh.SetVertices(vertices);
             mesh.SetTriangles(triangles, 0);
             mesh.RecalculateBounds();

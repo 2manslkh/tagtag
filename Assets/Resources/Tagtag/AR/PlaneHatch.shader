@@ -30,13 +30,14 @@ Shader "Tagtag/PlaneHatch"
             {
                 Interpolated output;
                 output.position = UnityObjectToClipPos(input.vertex);
-                output.planeMeters = input.vertex.xz;
+                float3 world = mul(unity_ObjectToWorld, input.vertex).xyz;
+                output.planeMeters = float2(world.x + world.y, world.z);
                 return output;
             }
 
             fixed4 frag(Interpolated input) : SV_Target
             {
-                // Coordinates are metres in the ARPlane's local space, so rescan changes
+                // Coordinates are metres in world space, so plane refinement changes
                 // the clipped polygon without shifting the pencil strokes.
                 float stroke = (input.planeMeters.x + input.planeMeters.y) / 0.033;
                 float rough = 0.012 * sin(input.planeMeters.x * 173.0 + input.planeMeters.y * 71.0);
