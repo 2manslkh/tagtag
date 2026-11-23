@@ -332,8 +332,10 @@ namespace Tagtag.AR
             cameraManager.frameReceived += OnCameraFrame;
             presentation.Changed += OnCameraPresentationChanged;
             var driver = cameraObject.AddComponent<TrackedPoseDriver>();
-            positionInput = new InputAction("AR position", binding: "<HandheldARInputDevice>/devicePosition");
-            rotationInput = new InputAction("AR rotation", binding: "<HandheldARInputDevice>/deviceRotation");
+            positionInput = new InputAction("AR position", binding: "<XRHMD>/centerEyePosition", expectedControlType: "Vector3");
+            positionInput.AddBinding("<HandheldARInputDevice>/devicePosition");
+            rotationInput = new InputAction("AR rotation", binding: "<XRHMD>/centerEyeRotation", expectedControlType: "Quaternion");
+            rotationInput.AddBinding("<HandheldARInputDevice>/deviceRotation");
             driver.positionInput = new InputActionProperty(positionInput);
             driver.rotationInput = new InputActionProperty(rotationInput);
             driver.ignoreTrackingState = true;
@@ -352,6 +354,7 @@ namespace Tagtag.AR
             if (!active || rig == null) return;
             presentation.ObserveSession(ARSession.state);
             presentation.Tick(Time.realtimeSinceStartupAsDouble);
+            ObserveScanMotion();
             UpdateMapReadiness();
             var tracking = IsTracking;
             var mapped = MapReady;
@@ -382,6 +385,34 @@ namespace Tagtag.AR
                 }
                 // The camera UI delivers recovered sticker taps through TryCollectAt.
             }
+        }
+
+        private float nextMotionSample;
+        private Vector3 lastCameraPosition;
+        private Quaternion lastCameraRotation;
+        private bool samplingScan;
+
+        private void ObserveScanMotion()
+        {
+            if (camera == null || paused || presetId == null || anchor != null)
+            {
+                samplingScan = false;
+                return;
+            }
+            if (samplingScan && Time.unscaledTime < nextMotionSample) return;
+            var pose = camera.transform;
+            if (samplingScan)
+            {
+                float distance = Vector3.Distance(pose.position, lastCameraPosition);
+                float angle = Quaternion.Angle(pose.rotation, lastCameraRotation);
+                Debug.Log($"[TagtagScan] tracking={IsTracking} planes={planes.trackables.count} " +
+                    $"positionControls={positionInput.controls.Count} rotationControls={rotationInput.controls.Count} " +
+                    $"cameraMotionCm={distance * 100f:F1} cameraRotationDeg={angle:F1}");
+            }
+            lastCameraPosition = pose.position;
+            lastCameraRotation = pose.rotation;
+            nextMotionSample = Time.unscaledTime + 1f;
+            samplingScan = true;
         }
 
         private void UpdateFoundSparkles(bool stickerVisible)
