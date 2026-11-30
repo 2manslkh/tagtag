@@ -20,6 +20,8 @@ namespace Tagtag.AR
     public sealed class ArExperience : MonoBehaviour, IArExperience, IRecoveredStickerTap, IPlacementRevision, ICustomArtworkAr, IReferencePhotoAr
     {
 #if UNITY_IOS && !UNITY_EDITOR
+        [DllImport("__Internal")] private static extern float TagtagProjectionError(IntPtr session, float x, float y, float z, float screenX, float screenY, int width, int height);
+        [DllImport("__Internal")] private static extern float TagtagSurfaceDepth(IntPtr session, float x, float y, int width, int height);
         [DllImport("__Internal")] private static extern int TagtagCameraAuthorizationStatus();
         [DllImport("__Internal")] private static extern void TagtagCameraRequestAccess();
 #endif
@@ -328,7 +330,8 @@ namespace Tagtag.AR
             camera.nearClipPlane = 0.05f;
             camera.farClipPlane = 30f;
             cameraManager = cameraObject.AddComponent<ARCameraManager>();
-            cameraBackground = cameraObject.AddComponent<ARCameraBackground>();
+            cameraObject.AddComponent<AROcclusionManager>();
+            cameraBackground = cameraObject.AddComponent<PlacementCameraBackground>();
             cameraManager.frameReceived += OnCameraFrame;
             presentation.Changed += OnCameraPresentationChanged;
             var driver = cameraObject.AddComponent<TrackedPoseDriver>();
@@ -394,7 +397,7 @@ namespace Tagtag.AR
 
         private void ObserveScanMotion()
         {
-            if (camera == null || paused || presetId == null || anchor != null)
+            if (camera == null || paused || presetId == null)
             {
                 samplingScan = false;
                 return;
@@ -405,9 +408,20 @@ namespace Tagtag.AR
             {
                 float distance = Vector3.Distance(pose.position, lastCameraPosition);
                 float angle = Quaternion.Angle(pose.rotation, lastCameraRotation);
+                float projectionError = -1f;
+#if UNITY_IOS && !UNITY_EDITOR
+                if (visual != null && ArKit != null)
+                {
+                    var point = origin.TrackablesParent.InverseTransformPoint(visual.transform.position);
+                    var screen = camera.WorldToScreenPoint(visual.transform.position);
+                    if (screen.z > 0f)
+                        projectionError = TagtagProjectionError(ArKit.nativePtr, point.x, point.y, point.z,
+                            screen.x, screen.y, Screen.width, Screen.height);
+                }
+#endif
                 Debug.Log($"[TagtagScan] tracking={IsTracking} planes={planes.trackables.count} " +
                     $"positionControls={positionInput.controls.Count} rotationControls={rotationInput.controls.Count} " +
-                    $"cameraMotionCm={distance * 100f:F1} cameraRotationDeg={angle:F1}");
+                    $"placed={anchor != null} projectionErrorPx={projectionError:F1} cameraMotionCm={distance * 100f:F1} cameraRotationDeg={angle:F1}");
             }
             lastCameraPosition = pose.position;
             lastCameraRotation = pose.rotation;
@@ -583,6 +597,16 @@ namespace Tagtag.AR
             {
                 var plane = planes.GetPlane(hit.trackableId);
                 if (plane == null || plane.trackingState != TrackingState.Tracking || plane.subsumedBy != null) continue;
+#if UNITY_IOS && !UNITY_EDITOR
+                if (ArKit != null && camera != null)
+                {
+                    float depth = TagtagSurfaceDepth(ArKit.nativePtr, point.x / Screen.width,
+                        1f - point.y / Screen.height, Screen.width, Screen.height);
+                    float hitDepth = camera.WorldToViewportPoint(hit.pose.position).z;
+                    // Allow plane refinement and depth noise. Reject an occluded plane.
+                    if (depth > 0f && hitDepth > depth + Mathf.Max(0.05f, depth * 0.05f)) continue;
+                }
+#endif
                 pose = hit.pose;
                 return true;
             }
