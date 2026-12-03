@@ -20,6 +20,8 @@ namespace Tagtag.AR
     public sealed class ArExperience : MonoBehaviour, IArExperience, IRecoveredStickerTap, IPlacementRevision, ICustomArtworkAr, IReferencePhotoAr
     {
 #if UNITY_IOS && !UNITY_EDITOR
+        [DllImport("__Internal")] private static extern int TagtagPortraitCameraPose(IntPtr session,
+            out Vector3 position, out Vector3 forward, out Vector3 up);
         [DllImport("__Internal")] private static extern float TagtagProjectionError(IntPtr session, float x, float y, float z, float screenX, float screenY, int width, int height);
         [DllImport("__Internal")] private static extern float TagtagSurfaceDepth(IntPtr session, float x, float y, int width, int height);
         [DllImport("__Internal")] private static extern int TagtagCameraAuthorizationStatus();
@@ -334,6 +336,9 @@ namespace Tagtag.AR
             cameraBackground = cameraObject.AddComponent<PlacementCameraBackground>();
             cameraManager.frameReceived += OnCameraFrame;
             presentation.Changed += OnCameraPresentationChanged;
+#if UNITY_IOS && !UNITY_EDITOR
+            camera.stereoTargetEye = StereoTargetEyeMask.None;
+#else
             var driver = cameraObject.AddComponent<TrackedPoseDriver>();
             positionInput = new InputAction("AR position", binding: "<XRHMD>/centerEyePosition", expectedControlType: "Vector3");
             positionInput.AddBinding("<HandheldARInputDevice>/devicePosition");
@@ -342,6 +347,7 @@ namespace Tagtag.AR
             driver.positionInput = new InputActionProperty(positionInput);
             driver.rotationInput = new InputActionProperty(rotationInput);
             driver.ignoreTrackingState = true;
+#endif
             origin.Camera = camera;
             origin.CameraFloorOffsetObject = offset;
             origin.RequestedTrackingOriginMode = XROrigin.TrackingOriginMode.Device;
@@ -420,7 +426,6 @@ namespace Tagtag.AR
                 }
 #endif
                 Debug.Log($"[TagtagScan] tracking={IsTracking} planes={planes.trackables.count} " +
-                    $"positionControls={positionInput.controls.Count} rotationControls={rotationInput.controls.Count} " +
                     $"placed={anchor != null} projectionErrorPx={projectionError:F1} cameraMotionCm={distance * 100f:F1} cameraRotationDeg={angle:F1}");
             }
             lastCameraPosition = pose.position;
@@ -917,6 +922,15 @@ namespace Tagtag.AR
         private void OnCameraFrame(ARCameraFrameEventArgs frame)
         {
             if (!active || paused) return;
+#if UNITY_IOS && !UNITY_EDITOR
+            if (ArKit == null || TagtagPortraitCameraPose(ArKit.nativePtr, out var position,
+                out var forward, out var up) == 0)
+            {
+                cameraFrameAt = 0d;
+                return;
+            }
+            camera.transform.SetLocalPositionAndRotation(position, Quaternion.LookRotation(forward, up));
+#endif
             var textures = frame.textures;
             var validTextures = textures != null && frame.propertyNameIds != null &&
                 frame.propertyNameIds.Count == textures.Count;

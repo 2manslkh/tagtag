@@ -11,6 +11,22 @@ static ARFrame *CurrentFrame(const TagtagNativeSession *native)
     return session.currentFrame;
 }
 
+struct TagtagVector3 { float x, y, z; };
+
+extern "C" int TagtagPortraitCameraPose(const TagtagNativeSession *native, TagtagVector3 *position,
+                                        TagtagVector3 *forward, TagtagVector3 *up)
+{
+    ARFrame *frame = CurrentFrame(native);
+    if (!frame) return 0;
+    simd_float4x4 pose = simd_inverse([frame.camera viewMatrixForOrientation:UIInterfaceOrientationPortrait]);
+    // ARKit world space is right-handed. Its camera looks down local -Z.
+    const auto p = pose.columns[3], back = pose.columns[2], top = pose.columns[1];
+    *position = {p.x, p.y, -p.z};
+    *forward = {-back.x, -back.y, back.z};
+    *up = {top.x, top.y, -top.z};
+    return 1;
+}
+
 // Compare Unity's projection of the sticker with ARKit's projection onto the
 // live portrait video. Return only the pixel distance, never an image or pose.
 extern "C" float TagtagProjectionError(const TagtagNativeSession *native, float x, float y,
