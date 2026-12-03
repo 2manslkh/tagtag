@@ -350,6 +350,55 @@ namespace Tagtag.AR.PlayMode.Tests
             }
         }
 
+        [Test]
+        public void SurfaceDepthNoiseKeepsInkVisibleWhileForegroundObjectsCoverIt()
+        {
+            var cameraObject = new GameObject("Surface depth camera");
+            var sticker = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            var surface = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            var material = new Material(Resources.Load<Material>("Tagtag/AR/DeviceSticker"));
+            var ink = new Texture2D(1, 1);
+            var sample = new Texture2D(1, 1);
+            var target = new RenderTexture(32, 32, 24);
+            var previousTarget = RenderTexture.active;
+            try
+            {
+                var camera = cameraObject.AddComponent<Camera>();
+                camera.enabled = false;
+                camera.targetTexture = target;
+                camera.farClipPlane = 5f;
+                camera.clearFlags = CameraClearFlags.SolidColor;
+                camera.backgroundColor = Color.black;
+                target.Create();
+                ink.SetPixel(0, 0, Color.green);
+                ink.Apply();
+                material.mainTexture = ink;
+                sticker.GetComponent<Renderer>().sharedMaterial = material;
+                foreach (float angle in new[] { 0f, 40f })
+                {
+                    var rotation = Quaternion.Euler(0f, angle, 0f);
+                    var eye = rotation * Vector3.back;
+                    surface.transform.position = Vector3.back * .008f;
+                    Assert.IsTrue(IsGreen(RenderCenter(camera, sample, eye, rotation)),
+                        $"A slightly nearer tabletop depth sample hid the sticker at {angle} degrees.");
+                    surface.transform.position = Vector3.back * .08f;
+                    Assert.IsFalse(IsGreen(RenderCenter(camera, sample, eye, rotation)),
+                        $"A foreground object failed to cover the sticker at {angle} degrees.");
+                }
+            }
+            finally
+            {
+                RenderTexture.active = previousTarget;
+                Object.DestroyImmediate(cameraObject);
+                Object.DestroyImmediate(sticker);
+                Object.DestroyImmediate(surface);
+                Object.DestroyImmediate(material);
+                Object.DestroyImmediate(ink);
+                Object.DestroyImmediate(sample);
+                Object.DestroyImmediate(target);
+            }
+        }
+
         private static Color RenderCenter(Camera camera, Texture2D sample, Vector3 position, Quaternion rotation)
         {
             camera.transform.SetPositionAndRotation(position, rotation);

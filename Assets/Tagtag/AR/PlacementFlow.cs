@@ -4,6 +4,8 @@ namespace Tagtag.AR
 {
     public sealed class PlacementFlow
     {
+        public const float StickerSurfaceOffset = 0.002f;
+
         private Rect cameraScreenRect;
         private bool blocked = true;
 
@@ -39,9 +41,10 @@ namespace Tagtag.AR
         {
             position = default;
             var normal = original.rotation * Vector3.up;
+            float height = Vector3.Dot(hit.position - original.position, normal);
             if (Vector3.Angle(normal, hit.rotation * Vector3.up) >= 10f ||
-                Mathf.Abs(Vector3.Dot(hit.position - original.position, normal)) >= 0.03f) return false;
-            position = hit.position + normal * 0.002f;
+                Mathf.Abs(height) >= 0.03f) return false;
+            position = hit.position + normal * (StickerSurfaceOffset - height);
             return true;
         }
     }

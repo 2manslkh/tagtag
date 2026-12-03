@@ -578,7 +578,7 @@ namespace Tagtag.AR
                     return;
                 }
                 visual.transform.SetParent(anchor.transform, false);
-                visual.transform.localPosition = new Vector3(0f, 0.002f, 0f);
+                visual.transform.localPosition = Vector3.up * PlacementFlow.StickerSurfaceOffset;
                 visual.transform.localRotation = Quaternion.Euler(0f, twistDegrees, 0f) *
                     Quaternion.Euler(90f, 0f, 0f);
                 visual.transform.localScale = ArtworkScale(widthMeters);
