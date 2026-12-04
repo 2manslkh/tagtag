@@ -1,0 +1,14 @@
+{
+  "name": "tagtag-videos",
+  "private": true,
+  "type": "module",
+  "description": "Renders the tagtag demo and marketing videos from HTML scenes.",
+  "scripts": {
+    "render": "node render.mjs",
+    "preview": "node render.mjs --serve"
+  },
+  "dependencies": {
+    "gsap": "^3.13.0",
+    "puppeteer-core": "^24.0.0"
+  }
+}
