@@ -2,7 +2,9 @@
 
 ## v0.4.0 (9) — 2026-12-17
 
-This release brings the iPhone app and Tokyo API changes together on main.
+Apple validated [0.4.0 (9)](https://appstoreconnect.apple.com/apps/6816329625/testflight/ios/374b0e57-d8da-48b2-af95-49b2d6ea4d8b). The external **tagtag Public Beta** group showed **Waiting for Review** after submission with automatic tester notification enabled. The [public invitation](https://testflight.apple.com/join/cUnAbdSY) remains active. The new build needs Apple’s approval before external testers can install it.
+
+The encryption questionnaire records standard encryption in addition to Apple’s OS because the binary includes Unity TLS. The French App Store distribution answer was No for this TestFlight release. The App Store version remains a draft with availability unset. Revisit [Apple’s documentation requirements](https://developer.apple.com/help/app-store-connect/reference/app-information/export-compliance-documentation-for-encryption/) before any French storefront launch.
 
 - Signing out clears the previous map location and pins. Removed notes stay hidden even if the primary offline file becomes unreadable.
 - Report or block another author from a map preview or collected note. Close a preview to return to nearby search.
@@ -10,6 +12,16 @@ This release brings the iPhone app and Tokyo API changes together on main.
 - Dense areas return the closest visible stickers. Large books sync completely before replacing the local copy.
 - Text and motion follow iOS settings. The camera explains when to tap STICK to capture the spot.
 - Earlier souvenir holders can access their recovery words on the original iPhone after device authentication. Minting and in-app transfers have been retired.
+
+### Verification
+
+The signed archive came from [release commit b0ffbf3](https://github.com/2manslkh/tagtag/tree/v0.4.0) with the beta endpoint override below. Xcode uploaded it on 17 December at 18:09 Singapore time. The local archive is `Build/Beta/tagtag-0.4.0-9-release.xcarchive`.
+
+- Unity 6000.5.5f1 passed 236 Edit Mode and 48 Play Mode tests.
+- The backend passed 57 standard tests plus the separate Firebase emulator test. Cursor ordering also passed in a temporary PostgreSQL database. The tagged service passed health, anonymous collection rejection and a synthetic nearby read.
+- The native test fixture passed on iOS 26.2 and 27.0. [Physical-device checks](DEVICE_VERIFICATION.md) remain pending.
+- Separate ARKit preparation, iOS export, signed Release archive and code signature verification passed. The archive contains the beta URL and the expected app identifier, Apple sign-in entitlement, camera, location and device authentication usage descriptions.
+- Xcode warned that ARKit excludes Vision Pro and that the prebuilt UnityRuntime framework lacks a dSYM. Runtime crash frames may lack symbol names.
 
 ### Beta configuration
 
