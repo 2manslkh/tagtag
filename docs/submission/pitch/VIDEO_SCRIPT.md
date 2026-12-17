@@ -4,7 +4,7 @@ Nine slides. Total running time **4:00**, including **1:15 for the live demo** o
 
 ## 0:00–0:15 · Slide 1 · tagtag
 
-“What if your favourite places had something waiting for you? tagtag is an augmented reality collecting game that helps communities create discoveries worth sharing. Find your places. Collect your moments.”
+“What if your favourite places had something waiting for you? tagtag is an augmented reality collecting game that helps communities create discoveries worth sharing. Find new places. Collect your moments.”
 
 ## 0:15–0:45 · Slide 2 · Two inspirations
 
@@ -16,13 +16,13 @@ tagtag brings those ideas together: discovery with something personal to keep.�
 
 ## 0:45–1:05 · Slide 3 · A place has a story
 
-“Think about a café you love, a corner of your campus, or a conversation at a hackathon. Each could hold a small discovery for the next person.
+“Think about a café you love, a corner of your campus, or your favourite scenic spot. Each could hold a small discovery for the next person.
 
 We want to give communities a playful way to share those places, with a keepsake that remembers the experience.”
 
 ## 1:05–1:30 · Slide 4 · The collecting loop
 
-“A creator chooses a sticker, places it on a real surface in AR, and leaves a clue and a note.
+“A creator chooses a sticker, places it on a real surface in AR, and leaves a note.
 
 An explorer follows a nearby map pin and looks for the sticker at that spot. Collecting adds a copy to their sticker book and reveals the note. The original stays there for someone else to discover.”
 
@@ -58,7 +58,7 @@ We have also implemented on chain souvenirs, bringing the idea of digital keepsa
 
 “Next, we want to run a small community trail: a handful of meaningful places, a set of original stickers, and real people trying the full journey. We’ll learn whether they finish the trail and come back for another.”
 
-## 3:50–4:00 · Slide 9 · Find your places. Collect your moments.
+## 3:50–4:00 · Slide 9 · Find your places. Collect your moments
 
 “tagtag turns places into invitations, and discoveries into keepsakes. We’re looking for a community to create the first trail with us. Thank you.”
 

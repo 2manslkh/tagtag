@@ -4,10 +4,11 @@
 
 ### UI Improvements
 
-- [ ] There are 2 top navbars now, remove the top one with tagtag and login button
-- [ ] Statusbar is currently hidden. Make it visible.
-- [ ] Some buttons and containers can have a die cut sticker design as well. In the Camera screen, the close button could be a Circular sticker with a circular dotted die cut line and an X in the middle. The Place sticker component in the same screen can be replaced with a sharp edged rectangular sticker with the same dotted die cut line. Remove all other texts except "Place Sticker" text.
-- [ ] Remove the Size and rotation component, size and rotation should be done by finger gestures
+- [x] There are 2 top navbars now, remove the top one with tagtag and login button
+- [x] Statusbar is currently hidden. Make it visible.
+- [x] Some buttons and containers can have a die cut sticker design as well. In the Camera screen, the close button could be a Circular sticker with a circular dotted die cut line and an X in the middle. The Place sticker component in the same screen can be replaced with a sharp edged rectangular sticker with the same dotted die cut line. Remove all other texts except "Place Sticker" text.
+- [x] Remove the Size and rotation component, size and rotation should be done by finger gesture
+- [ ] Stickerbook component. Flippable book pages. Shows up in Home page and in camera view when "STICK" button is pressed. In place of the bottom modal, the sticker book slides up and the user can choose their sticker from the sticker book.
 
 ## 1. Verify the current iPhone app
 
