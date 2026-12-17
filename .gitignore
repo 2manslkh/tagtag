@@ -34,3 +34,5 @@ Thumbs.db
 /firebase-debug.log
 /firestore-debug.log
 /scripts/nft-staging/__pycache__/
+
+.env
