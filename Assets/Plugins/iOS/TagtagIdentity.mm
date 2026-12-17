@@ -188,7 +188,7 @@ extern "C" void TagtagIdentityFree(char *pointer) { free(pointer); }
 extern "C" void TagtagIdentityCancel() {
     tagtagAuth.generation++;
     [tagtagAuth.googleSession cancel];
-    [tagtagAuth.appleController cancel];
+    if (@available(iOS 16.0, *)) [tagtagAuth.appleController cancel];
     tagtagAuth.googleSession = nil;
     tagtagAuth.appleController = nil;
     tagtagAuth.busy = NO;
