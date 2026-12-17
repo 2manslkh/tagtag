@@ -109,6 +109,8 @@ This arm64 simulator build retains the native map and identity bridges, and disa
 
 ## Verification
 
+Use the [production launch checklist](docs/PRODUCTION_LAUNCH_CHECKLIST.md) to choose the release build and backend, record two-iPhone acceptance, and decide when to release or roll back.
+
 Automated tests cover book pagination, swipe/tap distinctions, collection ordering, map visibility, AR gates, API authorization, idempotent operations, and failure paths. AR recovery and native sign-in require physical devices. Follow [device verification](docs/DEVICE_VERIFICATION.md); record results before claiming the shared journey works.
 
 An AR tap plus a server discovery session is a gameplay gate, not cryptographic proof of presence. World-map recovery depends on recognizable surroundings. The server never includes full notes in nearby summaries.
