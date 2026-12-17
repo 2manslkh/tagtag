@@ -598,7 +598,8 @@ namespace Tagtag.Tests
                 else State.designs.RemoveAll(d => d.id == id);
                 Notify();
             }
-            public void RetryDesignSave() { }
+            public void RetryDesignSave(string name = null) { }
+            public void DiscardDesignDraft() { }
             public void RefreshArtwork() { StickerArtwork.Retry(); }
             public void SelectPreset(string id) { State.selectedPreset = id; State.selectedDesign = ""; State.creationOpen = false; State.page = AppPage.Stick; Camera.SelectPreset(id); Notify(); }
             public void SetDraft(string place, string teaser, string note) { State.draftPlace = place; State.draftTeaser = teaser; State.draftNote = note; Notify(); }

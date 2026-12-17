@@ -926,10 +926,23 @@ namespace Tagtag.Tests
             controller.State.designError = "Saving failed. Try again."; controller.Notify();
             yield return Capture("my-stickers-save-error");
             Assert.That(creationSheet.Q<Label>("Creator design error").text, Is.EqualTo("Saving failed. Try again."));
+            controller.State.pendingDesignName = "https://example.com";
+            controller.State.pendingDesignId = "draft";
             controller.State.hasPendingDesign = true; controller.Notify();
             creationSheet.Scroll.scrollOffset = Vector2.zero;
             yield return Capture("my-stickers-pending-save");
             Assert.That(document.rootVisualElement.Query<Button>().ToList().Any(button => button.text == "Retry saving sticker"), Is.True);
+            var nameField = creationSheet.Q<PaperField>("Pending sticker name");
+            Assert.That(nameField.value, Is.EqualTo("https://example.com"));
+            nameField.value = "Tokyo sticker";
+            Submit("Retry saving sticker");
+            Assert.That(controller.RetriedName, Is.EqualTo("Tokyo sticker"));
+            Submit("Discard draft");
+            Assert.That(controller.State.hasPendingDesign, Is.True);
+            yield return new WaitForSecondsRealtime(.4f);
+            Submit("Confirm discard");
+            Assert.That(controller.State.hasPendingDesign, Is.False);
+            controller.State.hasPendingDesign = true;
             controller.State.designError = ""; controller.Notify();
             controller.State.busy = true;
             controller.State.status = "Saving your sticker…";
@@ -1258,7 +1271,9 @@ namespace Tagtag.Tests
             public void RefreshDesigns() { }
             public void SelectDesign(string id) { State.selectedDesign = id; State.selectedPreset = ""; State.hasCapturedSpot = false; State.creationOpen = false; State.page = AppPage.Stick; Notify(); }
             public void DeleteDesign(string id) { }
-            public void RetryDesignSave() { }
+            public string RetriedName;
+            public void RetryDesignSave(string name = null) { RetriedName = name; }
+            public void DiscardDesignDraft() { State.hasPendingDesign = false; Notify(); }
             public void RefreshArtwork() { StickerArtwork.Retry(); }
             public void SelectPreset(string id) { State.selectedPreset = id; State.selectedDesign = ""; State.hasCapturedSpot = false; State.creationOpen = false; State.page = AppPage.Stick; Camera.SelectPreset(id); Notify(); }
             public void SetDraft(string place, string teaser, string note) { State.draftPlace = place; State.draftTeaser = teaser; State.draftNote = note; Notify(); }

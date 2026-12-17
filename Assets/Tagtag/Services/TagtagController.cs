@@ -151,6 +151,7 @@ namespace Tagtag.Services
                     State.selectedPreset = State.selectedDesign = "";
                     State.draftPlace = State.draftTeaser = State.draftNote = "";
                     State.hasPendingDesign = State.hasPendingPublication = false;
+                    State.pendingDesignName = State.pendingDesignId = null;
                     pendingDraft = null;
                     InvalidateCapture();
                     recovery = null;

@@ -89,9 +89,19 @@ namespace Tagtag.Services
             WriteJson(PathFor(uid, occupied ? "queued-" + draft.operationId + ".json" : "draft.json"), draft);
             ClearDraft(null);
         }
-        public DesignUploadDraft RestartDraft(string uid)
+        public DesignUploadDraft RenameDraft(string uid, string name)
         {
-            var draft = ReadDraft(uid) ?? throw new InvalidOperationException("No saved sticker to retry.");
+            var draft = ReadDraft(uid) ?? throw new InvalidOperationException("No saved sticker to rename.");
+            name = DesignName(name?.Trim());
+            if (draft.name == name) return draft;
+            draft.name = name;
+            return RestartDraft(uid, draft);
+        }
+
+        public DesignUploadDraft RestartDraft(string uid) => RestartDraft(uid, ReadDraft(uid));
+        private DesignUploadDraft RestartDraft(string uid, DesignUploadDraft draft)
+        {
+            if (draft == null) throw new InvalidOperationException("No saved sticker to retry.");
             draft.operationId = Guid.NewGuid().ToString("N");
             WriteJson(PathFor(uid, "draft.json"), draft);
             return draft;
@@ -99,9 +109,11 @@ namespace Tagtag.Services
         public void ClearDraft(string uid)
         {
             var draft = ReadDraft(uid);
-            TryDelete(PathFor(uid, "draft.json"));
-            TryDelete(PathFor(uid, "draft.json.backup"));
-            if (draft != null) TryDelete(draft.path);
+            if (!Directory.Exists(DirectoryFor(uid))) return;
+            File.Delete(PathFor(uid, "draft.json.backup"));
+            File.Delete(PathFor(uid, "draft.json.tmp"));
+            if (draft != null) File.Delete(draft.path);
+            File.Delete(PathFor(uid, "draft.json"));
         }
         public void Remove(string uid)
         {

@@ -44,6 +44,22 @@ namespace Tagtag.Tests
             store.ClearDraft("alice");
             Assert.That(store.ReadDraft("alice"), Is.Not.Null, "The claimed guest draft is queued after the existing account draft.");
         }
+        [Test] public void RenamingAndDiscardingPendingDraftSurviveRestart()
+        {
+            SaveImage("alice");
+            var old = store.ReadDraft("alice");
+            Assert.That(store.RenameDraft("alice", old.name).operationId, Is.EqualTo(old.operationId));
+            store.RenameDraft("alice", "New name");
+            var renamed = new LocalDesigns(directory).ReadDraft("alice");
+            Assert.That(renamed.operationId, Is.Not.EqualTo(old.operationId));
+            Assert.That(renamed.name, Is.EqualTo("New name"));
+            Assert.That(renamed.path, Is.EqualTo(old.path));
+            Assert.That(File.Exists(renamed.path), Is.True);
+            store.ClearDraft("alice");
+            Assert.That(new LocalDesigns(directory).ReadDraft("alice"), Is.Null);
+            Assert.That(File.Exists(renamed.path), Is.False);
+        }
+
         [Test] public void ExpiredUploadCanRestartWithoutLosingItsPixels()
         {
             SaveImage("alice");

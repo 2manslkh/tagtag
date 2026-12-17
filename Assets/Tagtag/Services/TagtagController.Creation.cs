@@ -30,7 +30,14 @@ namespace Tagtag.Services
             StickerArtwork.SetAccount(State.user?.uid);
             State.designError = "";
             State.designs = designs.Read(State.user?.uid).ToList();
-            State.hasPendingDesign = designs.ReadDraft(State.user?.uid) != null;
+            UpdatePendingDesign();
+        }
+        private void UpdatePendingDesign()
+        {
+            var draft = designs.ReadDraft(State.user?.uid);
+            State.hasPendingDesign = draft != null;
+            State.pendingDesignId = draft?.operationId;
+            State.pendingDesignName = draft?.name;
         }
         public void OpenCreation()
         {
@@ -69,7 +76,7 @@ namespace Tagtag.Services
                 {
                     try
                     {
-                        designs.SaveDraft(owner, image); State.hasPendingDesign = true;
+                        designs.SaveDraft(owner, image); UpdatePendingDesign();
                         if (System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(image.path)) == "StickerCreations")
                             try { File.Delete(image.path); } catch { }
                     }
@@ -80,10 +87,29 @@ namespace Tagtag.Services
                 Notify();
             });
         }
-        public void RetryDesignSave()
+        public void DiscardDesignDraft()
+        {
+            if (State.busy || nativeCreationOpen || !State.hasPendingDesign || !RequireAccount()) return;
+            try
+            {
+                designs.ClearDraft(State.user.uid);
+                UpdatePendingDesign();
+                State.designError = "";
+                State.status = "Draft discarded.";
+            }
+            catch { State.designError = "Could not discard this draft. Please retry."; }
+            Notify();
+        }
+
+        public void RetryDesignSave(string name = null)
         {
             if (State.busy || !State.hasPendingDesign) return;
             if (!RequireAccount()) { State.status = "Your sticker is saved on this phone. Sign in to sync it."; Notify(); return; }
+            if (name != null)
+            {
+                try { designs.RenameDraft(State.user.uid, name); UpdatePendingDesign(); }
+                catch { State.designError = "Could not save this name. Please retry."; Notify(); return; }
+            }
             Run(SaveCreatedDesign, designOperation: true);
         }
         private async Task SaveCreatedDesign()
@@ -113,7 +139,7 @@ namespace Tagtag.Services
             State.designs.RemoveAll(item => item.id == result.design.id); State.designs.Insert(0, result.design);
             designs.Save(owner, State.designs.ToArray());
             StickerArtwork.Store(result.design.id, bytes);
-            designs.ClearDraft(owner); State.hasPendingDesign = designs.ReadDraft(owner) != null;
+            designs.ClearDraft(owner); UpdatePendingDesign();
             State.accountOpen = false; State.creationOpen = true;
             State.status = State.hasPendingDesign ? "Saved to My Stickers. One more saved draft is ready to upload." :
                 "Saved to My Stickers. Choose it whenever you're ready to place.";

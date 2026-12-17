@@ -224,7 +224,9 @@ namespace Tagtag.UI
         private readonly List<PaperSelection> reportChoices = new List<PaperSelection>();
         private readonly List<Button> inventoryChoices = new List<Button>();
         private Button creationImportButton, creationCameraButton, creationAiButton;
-        private Button creationRetryButton, creationMyDesignsButton;
+        private Button creationRetryButton, creationMyDesignsButton, discardDraftButton, keepDraftButton;
+        private PaperField draftNameField;
+        private string displayedDraftId;
         private Button deleteDesignConfirmButton, deleteDesignCancelButton;
         private bool deleteDesignPending;
         private Label creationImportNotice, creationCameraNotice, creationAiNotice;
@@ -437,14 +439,29 @@ namespace Tagtag.UI
             creationDesignError = Text(content, "", 14, false, new Color32(125, 39, 31, 255));
             creationDesignError.name = "Creator design error";
             creationDesignError.style.marginTop = 8f;
+            displayedDraftId = null;
+            draftNameField = new PaperField("Sticker name", "", 80, false, "Use a name without links.", true)
+                { name = "Pending sticker name" };
+            content.Add(draftNameField);
             creationRetryButton = Action(content, "Retry saving sticker", () =>
             {
-                if (SignedIn(controller.State)) controller.RetryDesignSave();
+                if (SignedIn(controller.State)) controller.RetryDesignSave(draftNameField.value);
                 else OpenSignIn();
             }, false);
             PaperDottedOutline.Decorate(creationRetryButton, capsule: true);
             creationRetryButton.style.alignSelf = Align.FlexStart;
             creationRetryButton.style.marginTop = 6f;
+            discardDraftButton = Action(content, "Discard draft", () =>
+            {
+                if (keepDraftButton.style.display.value == DisplayStyle.Flex)
+                {
+                    controller.DiscardDesignDraft();
+                    ConfirmDiscard(false);
+                }
+                else ConfirmDiscard(true);
+            }, false);
+            keepDraftButton = Action(content, "Keep draft", () => ConfirmDiscard(false), false);
+            ConfirmDiscard(false);
             creationMyDesignsButton = Action(content, "My designs", OpenHomeDesignsFromCreator, false);
             creationMyDesignsButton.name = "Creator My designs";
             creationMyDesignsButton.style.alignSelf = Align.FlexStart;
@@ -486,6 +503,12 @@ namespace Tagtag.UI
             return tile;
         }
 
+        private void ConfirmDiscard(bool confirm)
+        {
+            discardDraftButton.text = confirm ? "Confirm discard" : "Discard draft";
+            keepDraftButton.style.display = confirm ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+
         private void RefreshCreation(AppState state)
         {
             if (creationImportButton == null) return;
@@ -503,11 +526,22 @@ namespace Tagtag.UI
             creationSaveNotice.text = state.busy && state.hasPendingDesign ? "Saving your sticker…" :
                 state.hasPendingDesign && !SignedIn(state) ?
                     "Your sticker is on this device. Sign in to save it before making another." :
-                state.hasPendingDesign ? "Your sticker is on this device. Retry saving it before making another." :
+                state.hasPendingDesign ? "Your sticker is saved on this phone. Edit the name and retry, or discard the draft." :
                 saved ? "Saved to My designs." : "";
             creationSaveNotice.style.display = string.IsNullOrEmpty(creationSaveNotice.text) ? DisplayStyle.None : DisplayStyle.Flex;
             creationDesignError.text = state.designError ?? "";
             creationDesignError.style.display = string.IsNullOrEmpty(creationDesignError.text) ? DisplayStyle.None : DisplayStyle.Flex;
+            bool editable = state.hasPendingDesign && SignedIn(state);
+            if (!editable || displayedDraftId != state.pendingDesignId)
+            {
+                displayedDraftId = state.pendingDesignId;
+                draftNameField.SetValueWithoutNotify(state.pendingDesignName ?? "");
+                ConfirmDiscard(false);
+            }
+            draftNameField.style.display = discardDraftButton.style.display = editable ? DisplayStyle.Flex : DisplayStyle.None;
+            draftNameField.SetEnabled(!state.busy);
+            SetDisabled(discardDraftButton, state.busy);
+            SetDisabled(keepDraftButton, state.busy);
             creationRetryButton.style.display = state.hasPendingDesign ? DisplayStyle.Flex : DisplayStyle.None;
             creationRetryButton.text = SignedIn(state) ? "Retry saving sticker" : "Sign in to save";
             SetDisabled(creationRetryButton, state.busy);

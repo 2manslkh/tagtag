@@ -97,6 +97,7 @@ namespace Tagtag
         public readonly StickerCelebrations celebrations = new StickerCelebrations();
         public List<StickerDesign> designs = new List<StickerDesign>();
         public bool creationOpen, designsLoading, hasPendingDesign;
+        public string pendingDesignName, pendingDesignId;
         public int creationCapabilities;
         public string selectedDesign = "";
         public UserSession user;
@@ -191,7 +192,8 @@ namespace Tagtag
         void RefreshDesigns();
         void SelectDesign(string id);
         void DeleteDesign(string id);
-        void RetryDesignSave();
+        void RetryDesignSave(string name = null);
+        void DiscardDesignDraft();
         void RefreshArtwork();
         void SelectSticker(string id);
         void StartDiscovery();
