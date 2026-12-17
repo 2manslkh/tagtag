@@ -6,7 +6,7 @@ Open [the calendar](index.html) locally. Each day has three draft slots in Singa
 
 Taggi is the friend who brings you an umbrella and then forgets to open it. Give each drawing one feeling and one physical prop. Start with something specific, such as a shirt on a chair. Let the caption finish the joke or name the person who needs it. Keep hashtags and requests for engagement out of the punchline.
 
-Use paper white, dark ink, uneven ears and a three-dot face. Yellow marks a small win, pink suggests affection and pale blue gives a scene room to breathe. Use Shadows Into Light for short handwritten lines. These scenes use original programmatic vector drawings based on the supplied Taggi poses. Keep generation records and follow platform disclosure rules.
+Use paper white, dark ink, uneven ears and a three-dot face. Yellow marks a small win, pink suggests affection and pale blue gives a scene room to breathe. Use Shadows Into Light for short handwritten lines. The source sheets in originals were drawn by ImageGen using Assets/Resources/Taggi.png and the supplied seated and running presets as identity references. Sheet 11 uses the seated preset alone. The renderer selects complete illustrated poses, adds lettering and animates accents. Reels cut between two drawings without moving limbs independently. Keep generation records and follow platform disclosure rules.
 
 The existing [tagtag feed](https://www.instagram.com/tagtag__co/) inspired the understated humor and whitespace. [Ketnipz](https://www.instagram.com/ketnipz/) gave us the idea of undercutting a sincere setup with a silly payoff. [The Latest Kate](https://www.instagram.com/thelatestkate/) demonstrates how a simple scene can carry an affirmation. No third-party artwork is included.
 
