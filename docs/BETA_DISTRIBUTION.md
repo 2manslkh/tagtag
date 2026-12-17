@@ -1,5 +1,23 @@
 # Beta distribution
 
+## v0.4.0 (9) — 2026-12-17
+
+This release brings the iPhone app and Tokyo API changes together on main.
+
+- Signing out clears the previous map location and pins. Removed notes stay hidden even if the primary offline file becomes unreadable.
+- Report or block another author from a map preview or collected note. Close a preview to return to nearby search.
+- Edit a rejected sticker name, retry the upload with its artwork intact, or confirm discarding a draft.
+- Dense areas return the closest visible stickers. Large books sync completely before replacing the local copy.
+- Text and motion follow iOS settings. The camera explains when to tap STICK to capture the spot.
+- Earlier souvenir holders can access their recovery words on the original iPhone after device authentication. Minting and in-app transfers have been retired.
+
+### Beta configuration
+
+The API at [the beta endpoint](https://beta-040---tagtag-api-msoycncunq-an.a.run.app/health) runs backend commit `691ac2a` as `tagtag-api-beta-040` with no default traffic. It shares Firebase, private storage and the Tokyo Postgres database with the existing service. Keep the `beta-040` tag available for this build. The live revision retains all default traffic.
+
+To reproduce the build, use a clean copy of the release source and set only `apiBaseUrl` in `Assets/Resources/Tagtag/ServiceConfiguration.json` in that copy to `https://beta-040---tagtag-api-msoycncunq-an.a.run.app`. Follow the [iOS export workflow](../README.md) with separate ARKit preparation and archive for iOS Release. Check the endpoint in the packaged Unity resources before uploading. Regular builds on main retain the existing service URL.
+
+
 ## v0.2.0 (2) — 2026-09-27
 
 Uploaded successfully to App Store Connect at 09:00 JST from release commit
