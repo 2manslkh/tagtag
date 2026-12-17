@@ -11,17 +11,27 @@ build_dir=$(mktemp -d /private/tmp/tagtag-map-overlap-test.XXXXXX)
 app_dir="$build_dir/MapOverlap.app"
 mkdir -p "$app_dir"
 cp "$source_root/Assets/Resources/Tagtag/Presets/"taggi-*.png "$app_dir/"
+# Only the simulator fixture's private test group can hold the synthetic session.
+cat > "$build_dir/Test.entitlements" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>application-identifier</key><string>TESTTAGTAG.com.kenk.tagtag.map-account-tests</string>
+<key>keychain-access-groups</key><array><string>TESTTAGTAG.com.kenk.tagtag.map-account-tests</string></array>
+</dict></plist>
+PLIST
 sdk_path=$(xcrun --sdk iphonesimulator --show-sdk-path)
 xcrun --sdk iphonesimulator clang++ -fobjc-arc -fmodules -std=c++17 \
     -target arm64-apple-ios15.0-simulator -isysroot "$sdk_path" \
+    -Wl,-sectcreate,__TEXT,__entitlements,"$build_dir/Test.entitlements" \
     -I "$source_root/scripts/tests" \
+    -framework AuthenticationServices -framework Security -framework LocalAuthentication \
     -framework UIKit -framework MapKit -framework Foundation -framework CoreGraphics -framework CoreLocation \
     "$source_root/scripts/tests/MapOverlap.mm" -o "$app_dir/MapOverlap"
 cat > "$app_dir/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>CFBundleIdentifier</key><string>com.kenk.tagtag.map-overlap-tests</string>
+<key>CFBundleIdentifier</key><string>com.kenk.tagtag.map-account-tests</string>
 <key>CFBundleExecutable</key><string>MapOverlap</string>
 <key>CFBundleName</key><string>MapOverlap</string>
 <key>CFBundleVersion</key><string>1</string>
@@ -31,16 +41,25 @@ cat > "$app_dir/Info.plist" <<'PLIST'
 <key>UIDeviceFamily</key><array><integer>1</integer></array>
 <key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string></array>
 <key>UILaunchScreen</key><dict/>
+<key>UIApplicationSceneManifest</key><dict>
+    <key>UIApplicationSupportsMultipleScenes</key><false/>
+    <key>UISceneConfigurations</key><dict>
+        <key>UIWindowSceneSessionRoleApplication</key><array><dict>
+            <key>UISceneConfigurationName</key><string>Test</string>
+            <key>UISceneDelegateClassName</key><string>MapOverlapScene</string>
+        </dict></array>
+    </dict>
+</dict>
 </dict></plist>
 PLIST
 xcrun simctl install "$simulator_id" "$app_dir"
-container=$(xcrun simctl get_app_container "$simulator_id" com.kenk.tagtag.map-overlap-tests data)
+container=$(xcrun simctl get_app_container "$simulator_id" com.kenk.tagtag.map-account-tests data)
 result="$container/Documents/result.json"
 rm -f "$result"
 if [[ -n "$review_argument" ]]; then
-    xcrun simctl launch --terminate-running-process "$simulator_id" com.kenk.tagtag.map-overlap-tests "$review_argument"
+    xcrun simctl launch --terminate-running-process "$simulator_id" com.kenk.tagtag.map-account-tests "$review_argument"
 else
-    xcrun simctl launch --terminate-running-process "$simulator_id" com.kenk.tagtag.map-overlap-tests
+    xcrun simctl launch --terminate-running-process "$simulator_id" com.kenk.tagtag.map-account-tests
 fi
 for ((attempt = 0; attempt < 80; attempt++)); do
     if [[ -f "$result" ]]; then

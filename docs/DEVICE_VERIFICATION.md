@@ -1,6 +1,10 @@
 # Device verification
 
-## 0.4.0 (9) pending checks
+## 0.4.0 (9) — 2026-12-17
+
+The isolated iPhone 17 simulator fixture passed on iOS 26.2 and 27.0. It checked Keychain recovery visibility for the matching synthetic session, account switching and sign-out, then map disposal, thumbnails, overlapping pins, dense lists, selection and refresh. The fixture never requests recovery words. Reproduce with `bash scripts/test-map-overlap.sh SIMULATOR_UDID` on a booted simulator.
+
+### Pending on iPhone
 
 No physical-device pass is recorded for this build yet. Use two test accounts and record the model, OS, build and result for each step. Keep private notes, location fixes and recovery words out of captures.
 

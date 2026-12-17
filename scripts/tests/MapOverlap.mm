@@ -1,7 +1,9 @@
 #import <UIKit/UIKit.h>
 #include "../../Assets/Plugins/iOS/TagtagMap.mm"
+#include "../../Assets/Plugins/iOS/TagtagIdentity.mm"
 
 static UIView *testHost;
+extern "C" UIWindow *UnityGetMainWindow() { return testHost.window; }
 extern "C" UIView *UnityGetGLView() { return testHost; }
 
 static void Record(BOOL passed, NSString *message) {
@@ -12,6 +14,28 @@ static void Record(BOOL passed, NSString *message) {
 static void Check(BOOL condition, NSString *message) {
     if (!condition) @throw [NSException exceptionWithName:@"MapOverlapFailure" reason:message userInfo:nil];
 }
+// Uses only the isolated simulator test app's keychain. No actual recovery data.
+static void CheckLegacyIsolation() {
+    NSString *uid = NSUUID.UUID.UUIDString;
+    NSMutableDictionary *fixture = LegacyQuery(uid);
+    fixture[(__bridge id)kSecValueData] = [@"synthetic fixture" dataUsingEncoding:NSUTF8StringEncoding];
+    OSStatus result = SecItemAdd((__bridge CFDictionaryRef)fixture, nullptr);
+    Check(result == errSecSuccess, [NSString stringWithFormat:@"Cannot create test fixture (%d)", (int)result]);
+    @try {
+        NSString *session = [NSString stringWithFormat:@"{\"uid\":\"%@\"}", uid];
+        Check(TagtagSessionStore(session.UTF8String), @"Cannot create test session");
+        Check(TagtagLegacyRecoveryStatus(uid.UTF8String) == 1, @"Owner cannot see recovery option");
+        Check(TagtagSessionStore("{\"uid\":\"another-test-account\"}"), @"Cannot switch test session");
+        Check(TagtagLegacyRecoveryStatus(uid.UTF8String) == -1, @"Old user was still accepted");
+        Check(TagtagLegacyRecoveryStatus("another-test-account") == 0, @"Recovery leaked to another account");
+        TagtagSessionClear();
+        Check(TagtagLegacyRecoveryStatus(uid.UTF8String) == -1, @"Signed out access must fail closed");
+    } @finally {
+        TagtagSessionClear();
+        SecItemDelete((__bridge CFDictionaryRef)LegacyQuery(uid));
+    }
+}
+
 static void CheckPresetArtwork() {
     NSData *fallback = UIImagePNGRepresentation(TagtagPinImage(@"missing-preset", 0, nil));
     for (NSUInteger pose = 1; pose <= 12; pose++) {
@@ -145,7 +169,11 @@ static void RunStep(NSUInteger stage, NSUInteger attempts = 0) {
                     [tagtagDelegate mapView:tagtagMap viewForAnnotation:tagtagPins[@"sticker-00"]]];
                 ExpectSelection(@"sticker-00");
                 TagtagMapDispose();
-                Record(YES, @"Cached sticker artwork, coincident pin selection, repeated selection, close, map hiding, dense groups and refresh passed.");
+                Check(tagtagMap == nil && tagtagDelegate == nil && tagtagPins == nil &&
+                    tagtagThumbnailCache == nil && tagtagThumbnailRequests == nil &&
+                    !tagtagInitialLocationPresent && !CLLocationCoordinate2DIsValid(tagtagInitialLocation),
+                    @"Account reset must drop the viewport, previous location, pins and thumbnails.");
+                Record(YES, @"Account isolation, recovery visibility, cached sticker artwork, coincident pin selection, repeated selection, close, map hiding, dense groups and refresh passed.");
                 return;
         }
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 250 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{ RunStep(stage + 1); });
@@ -153,23 +181,27 @@ static void RunStep(NSUInteger stage, NSUInteger attempts = 0) {
 }
 
 @interface MapOverlapApp : UIResponder<UIApplicationDelegate>
-@property(nonatomic, strong) UIWindow *window;
 @end
 @implementation MapOverlapApp
-- (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)options {
-    self.window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+@end
+
+@interface MapOverlapScene : UIResponder<UIWindowSceneDelegate>
+@property(nonatomic, strong) UIWindow *window;
+@end
+@implementation MapOverlapScene
+- (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)options {
+    self.window = [[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
     self.window.rootViewController = [UIViewController new];
     [self.window makeKeyAndVisible];
     testHost = self.window.rootViewController.view;
     TagtagMapSetReducedMotion(true);
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 250 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
-        @try { CheckPresetArtwork(); }
+        @try { CheckLegacyIsolation(); CheckPresetArtwork(); }
         @catch (NSException *exception) { Record(NO, exception.reason); return; }
         if ([NSProcessInfo.processInfo.arguments containsObject:@"--review"]) {
             ShowPins(2); TapCluster(); Record(YES, @"Review ready");
         } else CheckLocalArtworkPin();
     });
-    return YES;
 }
 @end
 int main(int argc, char **argv) {
