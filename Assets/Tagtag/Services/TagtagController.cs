@@ -866,8 +866,16 @@ namespace Tagtag.Services
         {
             foreach (string authorId in blockedAuthors.ToArray())
                 await api.Call<OkResult>("POST", "/v1/blocks", new BlockRequest { authorId = authorId }, await session.Token());
-            var collection = await api.Call<CollectionList>("GET", "/v1/collection", null, await session.Token());
-            State.collection = CollectionBook.Normalize(collection.items);
+            int generation = accountGeneration;
+            string owner = State.user.uid;
+            var collection = await CollectionList.LoadAll(async cursor =>
+            {
+                EnsureCollectionAccount(generation, owner);
+                string path = "/v1/collection?limit=100" + (cursor == null ? "" : "&cursor=" + Uri.EscapeDataString(cursor));
+                return await api.Call<CollectionList>("GET", path, null, await session.Token());
+            });
+            EnsureCollectionAccount(generation, owner);
+            State.collection = collection;
             foreach (var item in State.collection) if (item.unavailable && !string.IsNullOrEmpty(item.designId)) StickerArtwork.Forget(item.designId);
             ApplyBlocks(); SaveCollection();
             if (State.detail != null) State.detail = State.collection.FirstOrDefault(item => item.id == State.detail.id);

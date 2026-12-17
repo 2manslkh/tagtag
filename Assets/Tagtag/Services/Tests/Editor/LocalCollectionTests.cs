@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Threading.Tasks;
 using NUnit.Framework;
 
 namespace Tagtag.Services.Tests
@@ -18,6 +19,23 @@ namespace Tagtag.Services.Tests
         public void TearDown()
         {
             if (Directory.Exists(directory)) Directory.Delete(directory, true);
+        }
+
+        [Test]
+        public async Task PagesAreCombinedBeforeReplacingTheBook()
+        {
+            var first = new CollectionList { items = new[] { new CollectedSticker { id = "later", collectedAt = 2 } }, nextCursor = "next" };
+            var book = await CollectionList.LoadAll(cursor => Task.FromResult(cursor == null ? first :
+                new CollectionList { items = new[] { new CollectedSticker { id = "earlier", collectedAt = 1 } } }));
+            Assert.That(book.Count, Is.EqualTo(2));
+            Assert.That(book[0].id, Is.EqualTo("earlier"));
+
+            var cache = new LocalCollection(directory);
+            cache.Save("test", book);
+            Assert.ThrowsAsync<ApiFailure>(async () => cache.Save("test", await CollectionList.LoadAll(cursor =>
+                cursor == null ? Task.FromResult(first) : throw new ApiFailure("Offline"))));
+            Assert.That(cache.Read("test").Count, Is.EqualTo(2));
+            Assert.ThrowsAsync<ApiFailure>(async () => await CollectionList.LoadAll(_ => Task.FromResult(first)));
         }
 
         [Test]

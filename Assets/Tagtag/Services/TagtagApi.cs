@@ -310,7 +310,27 @@ namespace Tagtag.Services
 
     [Serializable] public sealed class LocationRequest { public LocationFix location; }
     [Serializable] public sealed class SummaryList { public StickerSummary[] items; }
-    [Serializable] public sealed class CollectionList { public CollectedSticker[] items; }
+    [Serializable] public sealed class CollectionList
+    {
+        public CollectedSticker[] items;
+        public string nextCursor;
+
+        public static async Task<List<CollectedSticker>> LoadAll(Func<string, Task<CollectionList>> fetch)
+        {
+            var entries = new List<CollectedSticker>();
+            var cursors = new HashSet<string>(StringComparer.Ordinal);
+            string cursor = null;
+            do
+            {
+                var page = await fetch(cursor);
+                if (page?.items == null || (!string.IsNullOrEmpty(page.nextCursor) && !cursors.Add(page.nextCursor)))
+                    throw new ApiFailure("Could not load the complete collection. Please retry.");
+                entries.AddRange(page.items);
+                cursor = page.nextCursor;
+            } while (!string.IsNullOrEmpty(cursor));
+            return CollectionBook.Normalize(entries);
+        }
+    }
     [Serializable] public sealed class StickerResult { public StickerSummary sticker; }
     [Serializable] public sealed class CollectionResult { public CollectedSticker sticker; public bool isNew; }
     [Serializable] public sealed class OkResult { public bool ok; }
