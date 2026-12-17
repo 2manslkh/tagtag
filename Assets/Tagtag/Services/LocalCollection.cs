@@ -37,7 +37,18 @@ namespace Tagtag.Services
             string path = PathFor(uid);
             string temporary = path + ".tmp";
             string backup = path + ".backup";
-            File.WriteAllText(temporary, JsonUtility.ToJson(new CollectionList { items = CollectionBook.Normalize(items).ToArray() }));
+            var normalized = CollectionBook.Normalize(items);
+            bool revoked = normalized.Exists(item => item.unavailable);
+            File.WriteAllText(temporary, JsonUtility.ToJson(new CollectionList { items = normalized.ToArray() }));
+            // Never rotate the previous, readable copy into a fallback after a revocation.
+            if (revoked)
+            {
+                File.Delete(backup);
+                if (File.Exists(path)) File.Delete(path);
+                File.Move(temporary, path);
+                File.Copy(path, backup);
+                return;
+            }
             if (!File.Exists(path))
             {
                 File.Move(temporary, path);

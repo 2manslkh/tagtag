@@ -21,6 +21,17 @@ namespace Tagtag.Services.Tests
         }
 
         [Test]
+        public void RevokedNoteStaysUnavailableWhenReadingBackup()
+        {
+            var cache = new LocalCollection(directory);
+            cache.Save("test-review", new[] { new CollectedSticker { id = "example", note = "Test before moderation", collectedAt = 1 } });
+            cache.Save("test-review", new[] { new CollectedSticker { id = "example", unavailable = true, note = "", collectedAt = 1 } });
+            Assert.That(cache.Read("test-review")[0].unavailable, Is.True);
+            File.WriteAllText(Directory.GetFiles(directory, "*.json")[0], "{broken json");
+            Assert.That(new LocalCollection(directory).Read("test-review")[0].note, Is.Empty, "Reading the cache after content removal should not restore the revoked note.");
+        }
+
+        [Test]
         public void ReplacingCollectionKeepsLastCompleteCopyForCorruptionFallback()
         {
             var cache = new LocalCollection(directory);
