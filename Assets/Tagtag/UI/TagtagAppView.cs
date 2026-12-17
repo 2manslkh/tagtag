@@ -76,8 +76,34 @@ namespace Tagtag.UI
         private string draftPlace = "";
         private string draftTeaser = "";
         private string draftNote = "";
-        private readonly float textScale = 1f;
-        private readonly bool reducedMotion = false;
+        private float textScale = 1f;
+        private bool reducedMotion;
+
+#if UNITY_IOS && !UNITY_EDITOR
+        [System.Runtime.InteropServices.DllImport("__Internal")] private static extern float TagtagPreferredTextScale();
+        [System.Runtime.InteropServices.DllImport("__Internal")] private static extern int TagtagReduceMotion();
+        private float nextPreferenceCheck;
+
+        private void ReadPreferences()
+        {
+            nextPreferenceCheck = Time.unscaledTime + 1f;
+            ApplyAccessibility(TagtagPreferredTextScale(), TagtagReduceMotion() != 0);
+        }
+        private void OnApplicationFocus(bool focused) { if (focused) ReadPreferences(); }
+#endif
+
+        public void ApplyAccessibility(float scale, bool reduceMotion)
+        {
+            scale = Mathf.Clamp(scale, .85f, 1.4f);
+            if (Mathf.Approximately(textScale, scale) && reducedMotion == reduceMotion) return;
+            textScale = scale;
+            reducedMotion = reduceMotion;
+            root?.EnableInClassList("reduced-motion", reducedMotion);
+            if (loginPlayback != null) loginPlayback.SetReducedMotion(reducedMotion);
+            ApplyTextScale();
+            QueueRender();
+        }
+
         private bool renderQueued;
         private bool mapDirty;
         private bool bookPressed;
@@ -117,6 +143,9 @@ namespace Tagtag.UI
 
         private void Awake()
         {
+#if UNITY_IOS && !UNITY_EDITOR
+            ReadPreferences();
+#endif
             EnsureDocument();
         }
 
@@ -170,6 +199,9 @@ namespace Tagtag.UI
                 return;
             }
 
+#if UNITY_IOS && !UNITY_EDITOR
+            if (Time.unscaledTime >= nextPreferenceCheck) ReadPreferences();
+#endif
             float keyboardHeight = TouchScreenKeyboard.visible ? TouchScreenKeyboard.area.height : 0f;
             if (Screen.safeArea != lastSafeArea || Screen.width != lastScreenWidth || Screen.height != lastScreenHeight ||
                 Mathf.Abs(keyboardHeight - lastKeyboardHeight) > 1f)

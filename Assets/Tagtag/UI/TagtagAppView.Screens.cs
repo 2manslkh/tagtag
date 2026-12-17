@@ -444,9 +444,12 @@ namespace Tagtag.UI
             SetDisabled(stickRetryButton, state.busy);
             bool canCapture = state.hasPendingPublication || state.hasCapturedSpot ||
                 ar?.ScanState == PlacementScanState.Ready && ar.CanPublish;
+            if (selected && canCapture && !state.capturingSpot)
+                stickScanLabel.text = state.hasPendingPublication || state.hasCapturedSpot ?
+                    "Tap STICK to review your note" : "Tap STICK to capture";
             SetDisabled(stickInventoryButton, state.busy || state.capturingSpot ||
                 (ar?.PlacementBusy ?? false) || selected && !canCapture);
-            stickInventoryButton.tooltip = selected ? "Capture this spot" : "Open sticker inventory";
+            stickInventoryButton.tooltip = selected ? stickScanLabel.text : "Open sticker inventory";
             Image inventoryArt = stickInventoryButton.Q<Image>("Taggi holding sticker book");
             if (inventoryArt != null) inventoryArt.style.display = selected ? DisplayStyle.None : DisplayStyle.Flex;
             if (stickBookLabel != null)

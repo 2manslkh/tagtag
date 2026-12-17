@@ -354,7 +354,7 @@ namespace Tagtag.Tests
             controller.Camera.CanPublish = true;
             controller.Notify();
             yield return Capture("camera-scan-ready");
-            Assert.That(document.rootVisualElement.Q<Label>("STICK scan label").text, Is.EqualTo("Scan ready"));
+            Assert.That(document.rootVisualElement.Q<Label>("STICK scan label").text, Is.EqualTo("Tap STICK to capture"));
             Assert.That(document.rootVisualElement.Q<PaperScanProgress>("STICK scan progress").Progress, Is.EqualTo(1f).Within(.001f));
             AssertCenteredStickControls();
             Assert.That(inventory.enabledInHierarchy, Is.True);
@@ -1069,6 +1069,17 @@ namespace Tagtag.Tests
                 Assert.That(root.Query<ScrollView>().ToList(), Is.Empty);
             }
             Assert.That(host.GetComponent<UnityEngine.Video.VideoPlayer>(), Is.Not.Null, "Legacy reduced motion must not disable login video.");
+            var view = host.GetComponent<TagtagAppView>();
+            view.ApplyAccessibility(1.4f, true);
+            yield return Capture("login-compact-large-reduced");
+            Assert.That(root.ClassListContains("reduced-motion"), Is.True);
+            Assert.That(root.resolvedStyle.fontSize, Is.EqualTo(22f));
+            Assert.That(host.GetComponent<UnityEngine.Video.VideoPlayer>().isPlaying, Is.False);
+            Assert.That(root.Q("Login video background").style.backgroundImage.value.texture, Is.Not.Null);
+            Assert.That(google.worldBound.yMax, Is.LessThan(root.worldBound.yMax));
+            view.ApplyAccessibility(1f, false);
+            yield return null; yield return null;
+            Assert.That(root.ClassListContains("reduced-motion"), Is.False);
             Assert.That(apple.worldBound.width, Is.EqualTo(google.worldBound.width).Within(1f));
             Assert.That(apple.resolvedStyle.minHeight.value, Is.EqualTo(52f));
             Assert.That(apple.resolvedStyle.height, Is.GreaterThanOrEqualTo(51f), "Allow subpixel panel rounding of the 52-point minimum.");

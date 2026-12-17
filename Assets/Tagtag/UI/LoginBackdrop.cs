@@ -46,6 +46,15 @@ namespace Tagtag.UI
             player.Prepare();
         }
 
+        public void SetReducedMotion(bool reduce)
+        {
+            if (reducedMotion == reduce) return;
+            reducedMotion = reduce;
+            if (!reduce && player == null) { Mount(surface, false); return; }
+            SyncPlayback();
+            if (reduce) ShowPoster();
+        }
+
         private bool CanPlay => isActiveAndEnabled && !paused && focused && !failed && !reducedMotion && surface?.panel != null;
         private void Prepared(VideoPlayer source) => SyncPlayback();
         private void FirstFrame(VideoPlayer source, long index)

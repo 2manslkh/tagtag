@@ -46,10 +46,11 @@
 .paper-app .paper-field.invalid .unity-base-text-field__input { border-color:#a62920; background-color:#fff7f4; }
 .paper-app .paper-field:disabled .unity-base-text-field__input { color:#68665f; background-color:#ebe9e2; }
 .paper-app .field-support { width:100%; flex-direction:row; justify-content:space-between; margin-top:5px; }
-.paper-app .field-messages { flex-grow:1; flex-shrink:1; }
+.paper-app .field-messages { flex-grow:1; flex-shrink:1; min-width:0; flex-basis:0; }
 .paper-app .field-helper,.paper-app .field-counter { color:#5c5b55; font-size:13px; }
+.paper-app .field-helper,.paper-app .field-error { white-space:normal; }
 .paper-app .field-error { color:#a62920; font-size:13px; }
-.paper-app .field-counter { margin-left:8px; }
+.paper-app .field-counter { margin-left:8px; flex-shrink:0; white-space:nowrap; }
 .paper-app .paper-switch { min-height:56px; margin:4px 0; color:#20201e; }
 .paper-app .paper-switch .unity-toggle__text { display:none; }
 .paper-app .paper-switch .unity-toggle__checkmark { display:none; }
@@ -66,9 +67,9 @@
 .paper-app .paper-nav-item .nav-label { font-size:12px; margin-top:3px; }
 .paper-app .paper-nav-item.nav-stick { background-color:#ffe15a; }
 .paper-app .paper-nav-item.nav-stick.nav-unselected { color:#20201e; }
-.paper-app .paper-nav-item.nav-selected { color:#20201e; }
+.paper-app .paper-nav-item.nav-selected { color:#20201e; background-color:#f7e6b7; }
 .paper-app .paper-nav-item.nav-unselected { color:#696861; }
-.paper-app .nav-selection-marker { width:12px; height:2px; border-radius:1px; background-color:#20201e; margin-top:3px; }
+.paper-app .nav-selection-marker { width:36px; height:4px; border-radius:2px; background-color:#20201e; margin-top:3px; }
 .paper-app .sheet-scrim { position:absolute; left:0; top:0; right:0; bottom:0; background-color:rgba(0,0,0,0.38); }
 .paper-app .paper-sheet { position:absolute; left:0; right:0; bottom:0; max-height:82%; padding:8px 20px 18px; border-top-left-radius:24px; border-top-right-radius:24px; background-color:#fffefa; }
 .paper-app .sheet-grip { min-height:20px; align-items:center; justify-content:center; }
