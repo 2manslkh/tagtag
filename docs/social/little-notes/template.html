@@ -1,0 +1,58 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Little notes · tagtag</title>
+<style>
+*{box-sizing:border-box}body{color:#241f18;background:#faf7f1;font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;margin:0 auto;max-width:1100px;padding:32px 20px}
+header{display:flex;align-items:center;gap:16px}header img{border-radius:50%;width:91px;height:91px;object-fit:cover}
+h1,h2,p{margin:0}h1{font:italic 48px/1 Georgia;letter-spacing:-2px}h2{font-size:20px;margin:32px 0 12px}small,summary{font-size:13px;color:#726659}
+nav{position:sticky;top:0;display:flex;gap:7px;background:#faf7f1ef;padding:18px 0;z-index:1;flex-wrap:wrap}
+button,select,a{background:white;border:1px solid #e6ded2;padding:8px 13px;border-radius:20px;font:600 13px inherit;font-family:inherit;color:inherit;text-decoration:none;cursor:pointer}
+button.active,button:hover,a:hover{background:#ffe383;border-color:#edce69}section{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+article{background:white;display:flex;flex-direction:column;border-radius:18px;border:1px solid #e6ded2;padding:16px;min-width:0}
+article b{display:flex;justify-content:space-between;align-items:center}article small{font-weight:500}article img,video{width:100%;aspect-ratio:4/5;object-fit:cover;display:block}
+video{cursor:pointer}video:fullscreen{object-fit:contain;background:white}
+article p{padding:12px 0;flex:1;white-space:pre-line}details{font-size:14px;margin:10px 0}summary{cursor:pointer}
+footer{display:flex;gap:5px;flex-wrap:wrap}footer *{font-size:12px}span{color:#785401;font-size:12px;background:#fff0bf;padding:4px 9px;border-radius:12px}
+@media(max-width:720px){section{grid-template-columns:1fr}h1{font-size:36px}nav{padding:8px 0}header img{width:65px;height:65px}}
+</style>
+<header><img src="43-sticker.png" alt=""><div><h1>Little notes</h1><small>@tagtag__co · 18–31 December 2026 · Singapore</small></div></header>
+<nav><button class="active">All 42</button><button>Reels 24</button><button>Stills 18</button><select aria-label="Choose a date"><option value="">All dates</option></select><a href="calendar.csv" download>CSV ↓</a></nav>
+<p><span>Drafts only</span> Times are for review. Nothing is set to publish.</p>
+<small>Tap a Reel to play. Masters are silent. Check music availability in Instagram before use.</small>
+<main></main><script>
+const entries=/*DRAFTS*/
+const main=document.querySelector('main'), select=document.querySelector('select')
+let filter=''
+for(let n=18;n<=31;n++)select.add(new Option(n+' Dec',n))
+function render(){
+ main.replaceChildren()
+ let day='',row
+ for(const e of entries){
+ const d=e.slot.slice(8,10),h=Number(e.slot.slice(11,13))
+ if(filter&&!filter.startsWith(e.kind)||select.value&&select.value!==d)continue
+ if(day!==d){
+ day=d
+ const heading=document.createElement('h2')
+ heading.textContent=new Date(e.slot).toLocaleDateString('en-GB',{timeZone:'Asia/Singapore',weekday:'long',day:'numeric',month:'short'})
+ row=document.createElement('section');main.append(heading,row)
+ }
+ const card=document.createElement('article')
+ const v=e.kind==='Reel'
+ card.innerHTML='<b>'+(h>12?h-12:h)+(h>12?' PM':' AM')+'<small>'+e.kind+(v?' · 7s':'')+'</small></b>'+
+ (v?'<video muted playsinline loop controls preload="none" poster="'+e.image+'" src="'+e.media+'"></video>':'<img loading="lazy" src="'+e.image+'" alt="">')+
+ '<p></p>'+(v?'<details><summary>Music · accent at '+e.cue+'s</summary>'+e.music+'</details>':'')+
+ '<footer><button>Copy caption</button><a download href="'+e.media+'">Media ↓</a>'+(v?'<a download href="'+e.image+'">Cover ↓</a>':'')+'</footer>'
+ card.querySelector('p').textContent=e.caption
+ if(v)card.querySelector('video').onplay=ev=>document.querySelectorAll('video').forEach(x=>{if(x!==ev.target)x.pause()})
+ card.querySelector('button').onclick=async ev=>{
+ const btn=ev.target
+ try{await navigator.clipboard.writeText(e.caption);btn.textContent='Copied'}catch{window.getSelection().selectAllChildren(card.querySelector('p'));btn.textContent='Selected'}
+ }
+ row.append(card)
+ }
+}
+select.onchange=render
+document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>{
+ document.querySelector('.active').classList.remove('active');b.classList.add('active');filter=i?b.innerText:'';render()
+})
+render()
+</script></html>
