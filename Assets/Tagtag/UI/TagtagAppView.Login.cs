@@ -58,13 +58,13 @@ namespace Tagtag.UI
 
         private void BuildLegalContent(VisualElement parent)
         {
-            Text(parent, "Last updated 26 September 2026", 13, color: Muted);
+            Text(parent, "Last updated 17 December 2026", 13, color: Muted);
             if (sheet == Sheet.Privacy)
             {
                 LegalSection(parent, "Your account", "tagtag uses Apple or Google sign-in and Firebase Authentication to identify your account and keep your sticker collection associated with it.");
                 LegalSection(parent, "Location and camera", "Your location is sent to the service to find nearby stickers and check placement and collection requests. Published stickers have a location visible to other users. Camera access supports AR placement and discovery. Publishing uploads a saved AR map and a still photo of the spot so others can find it.");
                 LegalSection(parent, "What you share", "Sticker artwork, place names and teasers are visible to other users. A sticker’s note is revealed to users who complete discovery and collect it. Do not publish sensitive information or images of people without permission. Photo imports upload the finished sticker artwork, rather than the original source photo.");
-                LegalSection(parent, "Storage and service providers", "Account records, stickers, notes, saved maps, artwork and collections are processed using Google Firebase and Google Cloud services. Collections and unfinished drafts may also be cached on your device. Reports and block preferences support moderation.");
+                LegalSection(parent, "Storage and service providers", "Account records, stickers, notes, saved maps, artwork and collections are processed using Firebase, Google Cloud and Supabase Postgres. Collections and unfinished drafts may also be cached on your device. Reports and block preferences support moderation.");
                 LegalSection(parent, "Your choices", "You can manage camera and location permissions in iOS Settings. Account controls let you withdraw published stickers and delete your account. Withdrawal leaves existing collected copies available; account deletion removes your account’s content through the service’s deletion process.");
             }
             else
