@@ -533,6 +533,10 @@ namespace Tagtag.Tests
             yield return new WaitForSecondsRealtime(.4f);
             Submit("Delete account and stickers");
             yield return Capture("delete-disabled");
+            Assert.That(document.rootVisualElement.Query<Label>().ToList().Any(label =>
+                label.text.Contains("original iPhone")), Is.True);
+            Assert.That(document.rootVisualElement.Query<Button>().ToList().Any(button =>
+                button.text == "Show recovery words"), Is.False);
             var deleteField = document.rootVisualElement.Q<TextField>("Delete confirmation");
             deleteField.value = "DELETE";
             deleteField.Focus();

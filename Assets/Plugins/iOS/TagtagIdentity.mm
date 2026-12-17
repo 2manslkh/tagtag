@@ -1,6 +1,7 @@
 #import <AuthenticationServices/AuthenticationServices.h>
 #import <CommonCrypto/CommonDigest.h>
 #import <Security/Security.h>
+#import <LocalAuthentication/LocalAuthentication.h>
 #import <UIKit/UIKit.h>
 #include <cstdlib>
 #include <cstring>
@@ -221,4 +222,105 @@ extern "C" char *TagtagSessionLoad() {
     return value ? strdup(value.UTF8String) : nullptr;
 }
 
-extern "C" void TagtagSessionClear() { SecItemDelete((__bridge CFDictionaryRef)TagtagKeychainQuery()); }
+// Earlier builds stored one non-synchronizing BIP-39 phrase per Firebase UID.
+// This is a read-only migration. Recovery words never cross the Unity bridge.
+static LAContext *recoveryAuth;
+static UIAlertController *recoveryAlert;
+static id resignObserver, captureObserver;
+
+static void HideLegacyRecovery() {
+    [recoveryAuth invalidate];
+    recoveryAuth = nil;
+    recoveryAlert.message = nil;
+    [recoveryAlert dismissViewControllerAnimated:NO completion:nil];
+    recoveryAlert = nil;
+    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    if (resignObserver) [center removeObserver:resignObserver];
+    if (captureObserver) [center removeObserver:captureObserver];
+    resignObserver = captureObserver = nil;
+}
+
+extern "C" void TagtagSessionClear() {
+    HideLegacyRecovery();
+    SecItemDelete((__bridge CFDictionaryRef)TagtagKeychainQuery());
+}
+
+static BOOL SessionMatches(NSString *uid) {
+    if (!uid.length) return NO;
+    NSMutableDictionary *query = TagtagKeychainQuery();
+    query[(__bridge id)kSecReturnData] = @YES;
+    CFTypeRef result = nullptr;
+    if (SecItemCopyMatching((__bridge CFDictionaryRef)query, &result) != errSecSuccess || !result) return NO;
+    NSData *data = CFBridgingRelease(result);
+    id session = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+    return [session isKindOfClass:NSDictionary.class] && [uid isEqual:session[@"uid"]];
+}
+
+static NSMutableDictionary *LegacyQuery(NSString *uid) {
+    return [@{(__bridge id)kSecClass: (__bridge id)kSecClassGenericPassword,
+              (__bridge id)kSecAttrService: @"com.kenk.tagtag.phone-wallet.v1",
+              (__bridge id)kSecAttrAccount: uid} mutableCopy];
+}
+
+extern "C" int TagtagLegacyRecoveryStatus(const char *userId) {
+    NSString *uid = userId ? [NSString stringWithUTF8String:userId] : nil;
+    if (!SessionMatches(uid)) return -1;
+    OSStatus status = SecItemCopyMatching((__bridge CFDictionaryRef)LegacyQuery(uid), nullptr);
+    return status == errSecSuccess ? 1 : status == errSecItemNotFound ? 0 : -1;
+}
+
+static void ShowRecoveryMessage(NSString *title, NSString *message) {
+    UIViewController *parent = UnityGetMainWindow().rootViewController;
+    if (!parent || parent.presentedViewController) return;
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:title message:message
+        preferredStyle:UIAlertControllerStyleAlert];
+    recoveryAlert = alert;
+    [alert addAction:[UIAlertAction actionWithTitle:@"Done" style:UIAlertActionStyleCancel
+        handler:^(UIAlertAction *action) { HideLegacyRecovery(); }]];
+    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    void (^hide)(NSNotification *) = ^(NSNotification *note) { HideLegacyRecovery(); };
+    resignObserver = [center addObserverForName:UIApplicationWillResignActiveNotification
+        object:nil queue:NSOperationQueue.mainQueue usingBlock:hide];
+    captureObserver = [center addObserverForName:UIScreenCapturedDidChangeNotification
+        object:nil queue:NSOperationQueue.mainQueue usingBlock:hide];
+    [parent presentViewController:alert animated:NO completion:nil];
+    __weak UIAlertController *shown = alert;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 60 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        if (shown && shown == recoveryAlert) HideLegacyRecovery();
+    });
+}
+
+extern "C" void TagtagShowLegacyRecovery(const char *userId) {
+    if (recoveryAuth || recoveryAlert || !userId) return;
+    NSString *uid = [NSString stringWithUTF8String:userId];
+    if (!SessionMatches(uid)) return;
+    LAContext *auth = [LAContext new];
+    recoveryAuth = auth;
+    [auth evaluatePolicy:LAPolicyDeviceOwnerAuthentication
+         localizedReason:@"Show your private souvenir recovery words on this iPhone."
+                   reply:^(BOOL success, NSError *error) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (auth != recoveryAuth) return;
+            recoveryAuth = nil;
+            if (UIApplication.sharedApplication.applicationState != UIApplicationStateActive || !SessionMatches(uid)) return;
+            if (!success || UnityGetMainWindow().screen.isCaptured) {
+                ShowRecoveryMessage(@"Recovery unavailable", @"Stop screen sharing or recording, then verify your identity and retry.");
+                return;
+            }
+            NSMutableDictionary *query = LegacyQuery(uid);
+            query[(__bridge id)kSecReturnData] = @YES;
+            CFTypeRef result = nullptr;
+            if (SecItemCopyMatching((__bridge CFDictionaryRef)query, &result) != errSecSuccess || !result) {
+                ShowRecoveryMessage(@"Recovery unavailable", @"Try again on the original iPhone before deleting your account.");
+                return;
+            }
+            NSData *data = CFBridgingRelease(result);
+            NSString *phrase = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
+            if ([phrase componentsSeparatedByString:@" "].count != 12) {
+                ShowRecoveryMessage(@"Recovery unavailable", @"The saved words could not be read. Keep your account and original backup.");
+                return;
+            }
+            ShowRecoveryMessage(@"Write down these words in order. Never share them.", phrase);
+        });
+    }];
+}

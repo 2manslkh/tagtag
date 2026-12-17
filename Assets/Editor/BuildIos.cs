@@ -150,6 +150,7 @@ public static class BuildIos
         project.AddFrameworkToProject(framework, "CoreLocation.framework", false);
         project.AddFrameworkToProject(framework, "AuthenticationServices.framework", false);
         project.AddFrameworkToProject(framework, "Security.framework", false);
+        project.AddFrameworkToProject(framework, "LocalAuthentication.framework", false);
         project.AddFrameworkToProject(framework, "PhotosUI.framework", false);
         project.AddFrameworkToProject(framework, "Photos.framework", false);
         project.AddFrameworkToProject(framework, "Vision.framework", false);
@@ -195,6 +196,7 @@ public static class BuildIos
         info.ReadFromFile(infoPath);
         info.root.SetString("CFBundleDisplayName", AppName);
         info.root.SetString("NSCameraUsageDescription", CameraUsageDescription);
+        info.root.SetString("NSFaceIDUsageDescription", "Verify your identity before showing recovery words for souvenirs saved by an earlier version of tagtag.");
         info.root.SetString("NSLocationWhenInUseUsageDescription", LocationUsageDescription);
         info.root.SetBoolean("UIRequiresFullScreen", true);
         info.root.SetBoolean("UIStatusBarHidden", false);

@@ -10,6 +10,10 @@ tagtag is an iPhone AR sticker app starring **Taggi**. Its paper-white interface
 
 Apple or Google sign-in is required to enter the app. Returning authenticated sessions open Home; signing out or losing a session returns to login. Collection leaves the original sticker available. Account-specific collections are cached offline; removed content is updated at the next successful sync.
 
+## Earlier souvenirs
+
+The current app and beta API no longer create wallets, mint souvenirs, or submit transfers. If an earlier build saved recovery words on this iPhone, sign in to the same account and open **Account → Show recovery words**. Verify your identity and write the words down privately before deleting the account. For an earlier Sepolia souvenir, restore the original BIP-39 backup in a compatible wallet you trust and verify the first Ethereum account before managing a transfer there. The original key uses the first standard Ethereum path. Never send recovery words to support or enter them on a website.
+
 ## Stack
 
 Unity `6000.5.5f1`, UI Toolkit, AR Foundation/ARKit, native MapKit and AuthenticationServices, Firebase Authentication, Supabase Postgres in Tokyo, private Google Cloud Storage, and a Node.js API on Cloud Run. See [PRODUCT.md](PRODUCT.md) and the [API contract](docs/plans/tagtag-api-contract.md).

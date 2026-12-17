@@ -1,5 +1,16 @@
 # Device verification
 
+## 0.4.0 (9) pending checks
+
+No physical-device pass is recorded for this build yet. Use two test accounts and record the model, OS, build and result for each step. Keep private notes, location fixes and recovery words out of captures.
+
+- On iPhone A, select a pin, sign out, deny location, then sign in as B. Check that Recenter cannot reveal A’s fix, pins or viewport.
+- On a second iPhone, place a test sticker, then recover and collect it on A. Check report submission and blocking from both views. Revoke a separate note, sync, restart offline and confirm the note stays unavailable.
+- Retry a rejected design under a corrected name, then discard a second pending draft after restarting.
+- Change Dynamic Type and Reduce Motion while sign-in is mounted. Check the poster, large-text controls, note counters, camera guidance and MapKit transitions.
+- With a disposable legacy test wallet on the original phone, verify recovery appears only for its signed-in owner. Cancel device authentication and check no words appear. Check screen recording blocks disclosure and switching apps dismisses the display. Verify the backup independently before testing account deletion. Do not record, upload or share words.
+
+
 ## Live Sepolia mint and profile link — 2026-09-27
 
 On Dawg., the signed-in collector completed a new in-app discovery, “I was here at ethglobal”. The app’s collected-sticker sheet displayed “Souvenir NFT pending”, and Firestore contained one `nftMints` record addressed to the phone wallet `0xBC5fc5e8EBd5611DdE4b56C88236F5878E85bACb`. Cloud Run execution `tagtag-nft-mint-ncpd8` exited successfully and submitted transaction `0xd13cee7be67abf116654c1f92afeb208432a6ad6fe3f381ae4443644895f6b05`. Its Sepolia receipt succeeded (`status=1`) and emitted ERC-721 `Transfer` from zero to that wallet for token `36556125107457144972077680615596633412849388362148149099364433991239160613193`. `ownerOf` returned the same wallet and `tokenURI` returned `https://tagtag-tokyo-2026.web.app/nft/v1/taggi-1.json`. After Sepolia finalized block 11787802, Cloud Run execution `tagtag-nft-mint-g4wkv` marked the Firestore mint `confirmed` with one signing attempt. A later CoreDevice capture of the still-open collected-sticker sheet showed “Souvenir NFT minted on Sepolia.” The capture stays outside the repository because it includes the collector's private note.

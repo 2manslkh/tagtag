@@ -63,6 +63,37 @@ namespace Tagtag.UI
             if (authoredListHost != null) RefreshAuthored(state);
         }
 
+#if UNITY_IOS && !UNITY_EDITOR
+        [System.Runtime.InteropServices.DllImport("__Internal")] private static extern int TagtagLegacyRecoveryStatus(string uid);
+        [System.Runtime.InteropServices.DllImport("__Internal")] private static extern void TagtagShowLegacyRecovery(string uid);
+#endif
+
+        private void AddLegacyRecovery(VisualElement content, AppState state, bool deleting)
+        {
+            string uid = state.user.uid;
+            int status = 0;
+#if UNITY_IOS && !UNITY_EDITOR
+            status = TagtagLegacyRecoveryStatus(uid);
+#endif
+            if (status == 0 && !deleting) return;
+            if (status == 1)
+            {
+                Text(content, "Earlier souvenirs", 18, true);
+                Text(content, "Before deleting your account, back up your 12 recovery words in private. Use a compatible wallet to access your Sepolia souvenirs. Never share these words.", 15);
+                Action(content, "Show recovery words", () =>
+                {
+                    if (controller.State.busy || controller.State.user?.uid != uid) return;
+#if UNITY_IOS && !UNITY_EDITOR
+                    TagtagShowLegacyRecovery(uid);
+#endif
+                }, false);
+            }
+            else if (status < 0 || deleting)
+                Text(content, status < 0 ? "Could not check for earlier souvenirs. Retry on your original iPhone before deleting your account." :
+                    "Have souvenirs from an earlier version? Back up the recovery words on your original iPhone before deleting this account.", 14, false, Muted);
+            Divider(content);
+        }
+
         private void BuildAccountOverview(VisualElement content, AppState state)
         {
             Text(content, Safe(state.user.displayName, "Your account"), 28, true).style.marginTop = 22f;
@@ -92,6 +123,7 @@ namespace Tagtag.UI
                 QueueRender();
             }, false).style.alignSelf = Align.FlexStart;
             Divider(content);
+            AddLegacyRecovery(content, state, false);
             Action(content, "Sign out", () =>
             {
                 controller.SignOut();
@@ -166,6 +198,7 @@ namespace Tagtag.UI
             Label explanation = Text(content, "This removes your account, the stickers you left, and your own collection. Other people's access to notes you wrote will be revoked at their next sync.", 16);
             explanation.style.marginTop = 12f;
             explanation.style.marginBottom = 15f;
+            AddLegacyRecovery(content, state, true);
             Text(content, "Type DELETE to confirm", 15, true);
             PaperField confirmation = new PaperField("Confirmation", deleteConfirmation, 16, false,
                 "Type DELETE to confirm account deletion");
