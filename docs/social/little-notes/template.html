@@ -17,7 +17,7 @@ footer{display:flex;gap:5px;flex-wrap:wrap}footer *{font-size:12px}span{color:#7
 <header><img src="43-sticker.png" alt=""><div><h1>Little notes</h1><small>@tagtag__co · 18–31 December 2026 · Singapore</small></div></header>
 <nav><button class="active">All 42</button><button>Reels 24</button><button>Stills 18</button><select aria-label="Choose a date"><option value="">All dates</option></select><a href="calendar.csv" download>CSV ↓</a></nav>
 <p><span>Drafts only</span> Times are for review. Nothing is set to publish.</p>
-<small>Tap a Reel to play. Masters are silent. Check music availability in Instagram before use.</small>
+<small>Press play to review the MAGI-2 motion. Masters are silent. Check music availability in Instagram before use.</small>
 <main></main><script>
 const entries=/*DRAFTS*/
 const main=document.querySelector('main'), select=document.querySelector('select')
@@ -37,11 +37,12 @@ function render(){
  }
  const card=document.createElement('article')
  const v=e.kind==='Reel'
- card.innerHTML='<b>'+(h>12?h-12:h)+(h>12?' PM':' AM')+'<small>'+e.kind+(v?' · 7s':'')+'</small></b>'+
+ card.innerHTML='<b>'+(h>12?h-12:h)+(h>12?' PM':' AM')+'<small>'+e.kind+(v?' · 4.8s':'')+'</small></b>'+
  (v?'<video muted playsinline loop controls preload="none" poster="'+e.image+'" src="'+e.media+'"></video>':'<img loading="lazy" src="'+e.image+'" alt="">')+
  '<p></p>'+(v?'<details><summary>Music · accent at '+e.cue+'s</summary>'+e.music+'</details>':'')+
  '<footer><button>Copy caption</button><a download href="'+e.media+'">Media ↓</a>'+(v?'<a download href="'+e.image+'">Cover ↓</a>':'')+'</footer>'
  card.querySelector('p').textContent=e.caption
+ if(e.review){const tip=document.createElement('small');tip.textContent='Review · '+e.review;card.querySelector('p').after(tip)}
  if(v)card.querySelector('video').onplay=ev=>document.querySelectorAll('video').forEach(x=>{if(x!==ev.target)x.pause()})
  card.querySelector('button').onclick=async ev=>{
  const btn=ev.target

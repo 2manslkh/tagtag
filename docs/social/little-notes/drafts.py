@@ -16,6 +16,24 @@ TRACKS = [
     ['Snowman — Sia','Shounenki — Tetsuya Takeda','Hot Cocoa Swing — Peaceful Reveries']
 ]
 
+REVIEW = {'01': 'The yawn adds a mouth.',
+          '04': 'The ears fold into the head briefly during the flop.',
+          '07': 'The sprint adds a fluffy tail.',
+          '10': 'The ears droop like a puppy at the end.',
+          '13': 'The envelope reveal adds eyes, cheeks and a mouth.',
+          '14': 'The nighttime background and upright ears change the look.',
+          '15': 'The jump crosses the headline and adds a smile.',
+          '17': 'The shirts stack up to the headline.',
+          '20': 'The running pose changes the ear shape.',
+          '21': 'The two characters overlap around the planet.',
+          '22': 'The last bite adds a mouth.',
+          '26': 'The celebration changes the face.',
+          '27': 'The pointing pose adds a finger and a smile.',
+          '28': 'The sun reveal changes the face.',
+          '29': 'The ears briefly cross the headline.',
+          '30': 'The ears fold forward at the end.',
+          '32': 'The fireworks pass behind the title.'}
+
 def validate_reel(media, digest):
     folder = LOCAL / media.stem
     report = folder / 'loop-check.json'
@@ -24,7 +42,7 @@ def validate_reel(media, digest):
                         media, '--output-root', folder], check=True, stdout=subprocess.DEVNULL)
     data = json.loads(report.read_text())
     assert data['sha256'] == digest and data['boundary_signal_check'] == 'passed'
-    assert data['frames'] == 210 and data['frame_rate'] == 30
+    assert data['frames'] == 120 and data['frame_rate'] == 25
     stream = next(x for x in posting.probe(media)['streams'] if x['codec_type']=='video')
     assert (stream['width'], stream['height'], stream['codec_name']) == (1080,1920,'h264')
 
@@ -45,7 +63,7 @@ def build():
         date = START + timedelta(days=i//3,hours=(8,14,20)[i%3])
         entries.append(dict(slot=date.isoformat(), account='@tagtag__co', state='DRAFT',
                             kind='Reel' if reel else 'Still', media=media.name, image=cover.name,
-                            caption=caption, cue=cue, music=' / '.join(TRACKS[int(sound)]) if reel else '',
+                            caption=caption, review=REVIEW.get(key, ""), cue=cue, music=' / '.join(TRACKS[int(sound)]) if reel else '',
                             sha256=digest))
     assert len(entries)==len({e['sha256'] for e in entries})==len({e['caption'] for e in entries})==42
     assert sum(e['kind']=='Reel' for e in entries)==24
