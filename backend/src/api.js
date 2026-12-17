@@ -124,6 +124,18 @@ export function createApi({ adapter, now = () => Math.floor(Date.now() / 1000), 
         if ((await adapter.get('accounts', sticker.authorId))?.deleted) missing();
         return sticker;
     };
+    async function* pages(name, filters, size) {
+        let cursor = null;
+        for (;;) {
+            const rows = await adapter.query(name, filters, size, cursor);
+            if (rows.length) yield rows;
+            if (rows.length < size) return;
+            const next = rows.at(-1).id;
+            if (!next || next === cursor) throw new Error('Invalid document cursor');
+            cursor = next;
+        }
+    }
+
     const isBlocked = async (uid, authorId) => !!(await adapter.get('blocks', digest(`${uid}\0${authorId}`)));
     const designResponse = async design => ({ id: design.id, ownerId: design.ownerId, name: design.name, kind: design.kind,
         width: design.width, height: design.height, revision: design.revision, createdAt: design.createdAt,
@@ -142,7 +154,7 @@ export function createApi({ adapter, now = () => Math.floor(Date.now() / 1000), 
         const blocked = sticker && await isBlocked(uid, sticker.authorId);
         const authorDeleted = sticker && (await adapter.get('accounts', sticker.authorId))?.deleted;
         const unavailable = !sticker || sticker.status === 'removed' || sticker.status === 'deleted' || blocked || authorDeleted;
-        return sticker ? { ...(unavailable ? summary(sticker) : await visibleSummary(sticker)), note: unavailable ? '' : sticker.note, collectedAt, unavailable: !!unavailable } : {
+        return !unavailable ? { ...await visibleSummary(sticker), note: sticker.note, collectedAt, unavailable: false } : {
             id, presetId: '', authorId: '', authorName: '', place: '', teaser: '', latitude: 0, longitude: 0, revision: 0, createdAt: 0,
             note: '', collectedAt, unavailable: true
         };
@@ -189,15 +201,25 @@ export function createApi({ adapter, now = () => Math.floor(Date.now() / 1000), 
                 const user = await auth(request, true);
                 // Browsing public clues is independent of the stricter presence checks below.
                 const point = location((await bodyJson(request)).location, BROWSE_MAX_ACCURACY_METERS);
-                const blocks = user ? await adapter.query('blocks', [['userId', '==', user.uid]], 1000) : [];
-                const excluded = new Set(blocks.map(item => item.authorId));
-                const candidates = await adapter.query('stickers', [['geoCell', 'in', neighboringCells(point.latitude, point.longitude)], ['status', '==', 'published']], 500);
-                const near = candidates.filter(item => !excluded.has(item.authorId) && distanceMeters(point, item) <= NEARBY_METERS);
-                const authors = [...new Set(near.map(item => item.authorId))];
-                const accounts = await Promise.all(authors.map(id => adapter.get('accounts', id)));
-                const deletedAuthors = new Set(authors.filter((_, index) => accounts[index]?.deleted));
-                const visible = near.filter(item => !deletedAuthors.has(item.authorId))
-                    .sort((a, b) => distanceMeters(point, a) - distanceMeters(point, b)).slice(0, 100);
+                const excluded = new Set();
+                if (user) {
+                    for await (const blocks of pages('blocks', [['userId', '==', user.uid]], 500))
+                        for (const block of blocks) excluded.add(block.authorId);
+                }
+                const filters = [['geoCell', 'in', neighboringCells(point.latitude, point.longitude)], ['status', '==', 'published']];
+                const visible = [];
+                const checked = new Set();
+                for await (const candidates of pages('stickers', filters, 500)) {
+                    const near = candidates.filter(item => !excluded.has(item.authorId) && distanceMeters(point, item) <= NEARBY_METERS);
+                    const authors = new Set(near.map(item => item.authorId).filter(id => !checked.has(id)));
+                    await Promise.all([...authors].map(async id => {
+                        if ((await adapter.get('accounts', id))?.deleted) excluded.add(id);
+                        checked.add(id);
+                    }));
+                    visible.push(...near.filter(item => !excluded.has(item.authorId)));
+                    visible.sort((a, b) => distanceMeters(point, a) - distanceMeters(point, b) || a.id.localeCompare(b.id));
+                    visible.splice(100);
+                }
                 const items = await Promise.all(visible.map(visibleSummary));
                 return send(response, 200, { items });
             }
@@ -428,9 +450,24 @@ export function createApi({ adapter, now = () => Math.floor(Date.now() / 1000), 
 
             if (method === 'GET' && path === '/v1/collection') {
                 rateLimit('collection', user.uid, 60, 60);
-                const entries = await adapter.query('collections', [['userId', '==', user.uid]], 1000);
-                const items = await Promise.all(entries.sort((a, b) => a.collectedAt - b.collectedAt).map(item => collected(user.uid, item.stickerId, item.collectedAt)));
-                return send(response, 200, { items });
+                const params = new URL(request.url, 'http://localhost').searchParams;
+                const filters = [['userId', '==', user.uid]];
+                const hydrate = rows => Promise.all(rows.map(item => collected(user.uid, item.stickerId, item.collectedAt)));
+                if (!params.size) {
+                    const items = [];
+                    for await (const rows of pages('collections', filters, 100)) items.push(...await hydrate(rows));
+                    return send(response, 200, { items: items.sort((a, b) => a.collectedAt - b.collectedAt) });
+                }
+                if ([...params.keys()].some(key => !['limit', 'cursor'].includes(key) || params.getAll(key).length !== 1))
+                    bad('Collection query is invalid');
+                const limit = params.get('limit') ?? '100';
+                if (!/^(?:[1-9][0-9]?|100)$/.test(limit)) bad('limit is invalid');
+                const cursor = params.get('cursor');
+                if (cursor !== null && !/^[A-Za-z0-9_-]{1,128}$/.test(cursor)) bad('cursor is invalid');
+                const entries = await adapter.query('collections', filters, Number(limit) + 1, cursor);
+                const page = entries.slice(0, Number(limit));
+                const nextCursor = entries.length > page.length ? page.at(-1).id : null;
+                return send(response, 200, { items: await hydrate(page), nextCursor });
             }
             if (method === 'GET' && path === '/v1/authored') {
                 rateLimit('authored', user.uid, 60, 60);

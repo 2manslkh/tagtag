@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { createApi } from '../src/api.js';
 import { MemoryAdapter } from './memory.js';
-import { distanceMeters } from '../src/geo.js';
+import { geohash, distanceMeters } from '../src/geo.js';
 
 const fix = (time = 1_000_000, latitude = 35.68) => ({ latitude, longitude: 139.76, accuracyMeters: 8, measuredUnixSeconds: time });
 const draft = (operationId = 'op-one', time = 1_000_000) => ({ operationId, presetId: 'taggi-1', place: 'Tokyo', teaser: 'A little hello', note: 'The secret note', location: fix(time), position: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 }, widthMeters: 0.2, mapBytes: 12 });
@@ -580,5 +580,48 @@ test('recovery rejects stale excessive and malformed fixes', async () => {
         assert.equal((await f.call('POST', `/v1/stickers/${id}/recover`, {
             location: { ...fix(999_970), accuracyMeters: 5000 }
         }, 'bob')).status, 200);
+    } finally { await f.close(); }
+});
+
+test('nearby finds the closest pins beyond two crowded cell pages', async () => {
+    const f = await fixture();
+    try {
+        for (let i = 0; i < 1102; i++) {
+            const id = String(i).padStart(4, '0');
+            const point = fix(1_000_000, i < 1000 ? 35.701 : i === 1101 ? 35.68 : 35.681);
+            await f.adapter.set('stickers', id, { ...point, id, authorId: 'bob', status: 'published',
+                geoCell: geohash(point.latitude, point.longitude) });
+        }
+        const result = await f.call('POST', '/v1/nearby', { location: fix() });
+        assert.equal(result.status, 200);
+        assert.equal(result.data.items.length, 100);
+        assert.equal(result.data.items[0].id, '1101');
+        assert.equal(new Set(result.data.items.map(item => item.id)).size, 100);
+    } finally { await f.close(); }
+});
+
+test('collection continues beyond 1000 rows and legacy reads include the full book', async () => {
+    const f = await fixture();
+    try {
+        for (let i = 0; i < 1001; i++) {
+            const id = String(i).padStart(4, '0');
+            await f.adapter.set('collections', id, { id, userId: 'alice', stickerId: id, collectedAt: 1001 - i });
+        }
+        const full = await f.call('GET', '/v1/collection');
+        assert.equal(full.data.items.length, 1001);
+        assert.equal(full.data.items[0].id, '1000');
+        const ids = [];
+        let cursor;
+        do {
+            const result = await f.call('GET', '/v1/collection?limit=100' + (cursor ? '&cursor=' + cursor : ''));
+            assert.equal(result.status, 200);
+            assert.ok(result.data.items.length <= 100);
+            ids.push(...result.data.items.map(item => item.id));
+            cursor = result.data.nextCursor;
+            assert.ok(ids.length <= 1001);
+        } while (cursor);
+        assert.equal(new Set(ids).size, 1001);
+        assert.equal((await f.call('GET', '/v1/collection?limit=101')).status, 400);
+        assert.equal((await f.call('GET', '/v1/collection?cursor=bad/path')).status, 400);
     } finally { await f.close(); }
 });

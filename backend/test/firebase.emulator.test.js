@@ -59,6 +59,12 @@ test('Firebase emulators exercise Auth verification, Firestore transactions and 
         assert.equal(recovery.status, 200);
         const collected = await call('POST', `/v1/stickers/${prepared.data.id}/collect`, { location, discoveryId: recovery.data.discoveryId }, bob.idToken);
         assert.equal(collected.data.sticker.note, 'Private note');
+        await firebase.set('collections', 'test-first', { id: 'test-first', userId: 'test-page', stickerId: 'one', collectedAt: now });
+        await firebase.set('collections', 'test-last', { id: 'test-last', userId: 'test-page', stickerId: 'two', collectedAt: now });
+        const filters = [['userId', '==', 'test-page']];
+        const [first] = await firebase.query('collections', filters, 1, null);
+        const [second] = await firebase.query('collections', filters, 1, first.id);
+        assert.deepEqual([first.id, second.id], ['test-first', 'test-last']);
         const image = await sharp({ create: { width: 24, height: 12, channels: 4, background: '#d0408099' } }).png().toBuffer();
         const designPrepare = await call('POST', '/v1/designs/prepare', { operationId: randomUUID(), name: 'Emulator art', kind: 'image',
             imageBytes: image.length, width: 24, height: 12 }, alice.idToken);

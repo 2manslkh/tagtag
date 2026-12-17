@@ -14,14 +14,16 @@ export class MemoryAdapter {
     async get(name, id) { return structuredClone(this.bucket(name).get(id) ?? null); }
     async set(name, id, value) { this.bucket(name).set(id, structuredClone(value)); }
     async delete(name, id) { this.bucket(name).delete(id); }
-    async query(name, filters = [], limit = 1000) {
-        return [...this.bucket(name).values()].filter(item => filters.every(([field, op, value]) => {
+    async query(name, filters = [], limit = 1000, afterId) {
+        const rows = [...this.bucket(name).entries()];
+        if (afterId !== undefined) rows.sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
+        return rows.filter(([id, item]) => (!afterId || id > afterId) && filters.every(([field, op, value]) => {
             if (op === '==') return item[field] === value;
             if (op === 'in') return value.includes(item[field]);
             if (op === '<') return item[field] < value;
             if (op === '<=') return item[field] <= value;
             throw new Error(`Unknown filter ${op}`);
-        })).slice(0, limit).map(item => structuredClone(item));
+        })).slice(0, limit).map(([, item]) => structuredClone(item));
     }
     async queryAuthoredPage({ ownerId, status, limit, cursor }) {
         return [...this.bucket('stickers').values()]

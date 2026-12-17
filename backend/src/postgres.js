@@ -19,7 +19,7 @@ export function postgresStore(connectionString) {
     });
     return {
         ...records(pool),
-        async query(name, filters=[], limit=1000) {
+        async query(name, filters=[], limit=1000, afterId) {
             const params=[name];
             const clauses=['collection=$1'];
             for (const [field, op, value] of filters) {
@@ -30,6 +30,7 @@ export function postgresStore(connectionString) {
                 else if (op==='==' || op==='<') clauses.push(`${column} ${op==='=='?'=':'<'} $${val}::jsonb`);
                 else throw new Error('Unsupported document query');
             }
+            if (afterId) clauses.push('id > $' + params.push(afterId));
             const count=params.push(limit);
             const result=await pool.query(`select body from tagtag.documents where ${clauses.join(' and ')} order by id limit $${count}`, params);
             return result.rows.map(row=>row.body);

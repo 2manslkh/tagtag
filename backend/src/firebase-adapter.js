@@ -1,7 +1,7 @@
 import { postgresStore } from './postgres.js';
 import { initializeApp, applicationDefault } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
-import { getFirestore } from 'firebase-admin/firestore';
+import { FieldPath, getFirestore } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
 import { createHash } from 'node:crypto';
 
@@ -25,9 +25,11 @@ export function createFirebaseAdapter({ projectId = process.env.GOOGLE_CLOUD_PRO
         async get(name, id) { return data(await ref(name, id).get()); },
         async set(name, id, value) { await ref(name, id).set(value); },
         async delete(name, id) { await ref(name, id).delete(); },
-        async query(name, filters = [], limit = 1000) {
+        async query(name, filters = [], limit = 1000, afterId) {
             let query = db.collection(name);
             for (const [field, operation, value] of filters) query = query.where(field, operation, value);
+            if (afterId !== undefined) query = query.orderBy(FieldPath.documentId());
+            if (afterId) query = query.startAfter(afterId);
             const snapshot = await query.limit(limit).get();
             return snapshot.docs.map(item => item.data());
         },
