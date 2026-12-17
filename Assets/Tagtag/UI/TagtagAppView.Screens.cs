@@ -120,6 +120,10 @@ namespace Tagtag.UI
                     VisualElement words = Column(titleRow);
                     words.style.flexGrow = 1f;
                     words.style.marginLeft = 12f;
+                    words.style.minWidth = 0f;
+                    var close = Action(titleRow, "Close", () => controller.SelectSticker(null), false, true);
+                    close.name = close.tooltip = "Close preview";
+                    close.style.flexShrink = 0f;
                     Text(words, Safe(selected.place, "A place nearby"), 20, true);
                     Text(words, "Left by " + Safe(selected.authorName, "someone nearby"), 13, false, Muted);
                     Text(explorePreview, Safe(selected.teaser, "A sticker is waiting here."), 16).style.marginTop = 8f;

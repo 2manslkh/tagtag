@@ -25,6 +25,36 @@ namespace Tagtag.Services.Tests
         [TearDown] public void TearDown() { controller.Dispose(); location.TrySetCanceled(); }
 
         [Test]
+        public async Task SignOutClearsPreviousLocation()
+        {
+            controller.Navigate(AppPage.Explore);
+            location.SetResult(new LocationFix { latitude = 35, longitude = 139, accuracyMeters = 8 });
+            await Task.Yield();
+            Assert.That(controller.State.location.latitude, Is.EqualTo(35));
+            controller.SignOut();
+            Assert.That(controller.State.user, Is.Null);
+            Assert.That(controller.State.location, Is.Null, "Do not keep the last user's position available for Recenter.");
+        }
+
+        [Test]
+        public async Task FreshNearbyClearsStaleSelection()
+        {
+            controller.Dispose();
+            int calls = 0;
+            controller = new TagtagController(new ServiceConfiguration(), new Camera(), new Map(), new Identity { StoredSession = ValidSession },
+                _ => Task.FromResult(new LocationFix { latitude = 35, longitude = 139, accuracyMeters = 8 }),
+                _ => Task.FromResult(++calls == 1 ? new[] { new StickerSummary { id = "gone", place = "Old", authorId = "other" } } : Array.Empty<StickerSummary>()));
+            controller.Navigate(AppPage.Explore);
+            await Task.Yield();
+            controller.SelectSticker("gone");
+            Assert.That(controller.State.selected.id, Is.EqualTo("gone"));
+            controller.RefreshNearby();
+            await Task.Yield();
+            Assert.That(controller.State.nearby, Is.Empty);
+            Assert.That(controller.State.selected, Is.Null, "The last nearby sticker should no longer be offered for discovery.");
+        }
+
+        [Test]
         public void WaitingForLocationDoesNotBlockLeavingExplore()
         {
             controller.Navigate(AppPage.Explore);

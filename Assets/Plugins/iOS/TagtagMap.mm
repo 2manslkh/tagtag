@@ -57,7 +57,8 @@ static void TagtagLoadThumbnail(NSURL *url, void (^completion)(UIImage *)) {
     if (cached) { completion(cached); return; }
     NSMutableArray *waiting = tagtagThumbnailRequests[key];
     if (waiting) { [waiting addObject:[completion copy]]; return; }
-    tagtagThumbnailRequests[key] = [NSMutableArray arrayWithObject:[completion copy]];
+    NSMutableArray *batch = [NSMutableArray arrayWithObject:[completion copy]];
+    tagtagThumbnailRequests[key] = batch;
     void (^finish)(NSData *, NSURLResponse *, NSError *) = ^(NSData *data, NSURLResponse *response, NSError *error) {
         UIImage *art = nil;
         if (!error && data.length > 0 && data.length <= 5 * 1024 * 1024 &&
@@ -66,6 +67,7 @@ static void TagtagLoadThumbnail(NSURL *url, void (^completion)(UIImage *)) {
             if (art.size.width > 1024 || art.size.height > 1024) art = nil;
         }
         dispatch_async(dispatch_get_main_queue(), ^{
+            if (tagtagThumbnailRequests[key] != batch) return;
             if (art) [tagtagThumbnailCache setObject:art forKey:key cost:(NSUInteger)(art.size.width * art.size.height * 4)];
             NSArray *callbacks = [tagtagThumbnailRequests[key] copy];
             [tagtagThumbnailRequests removeObjectForKey:key];
@@ -383,6 +385,9 @@ extern "C" void TagtagMapDispose() {
     tagtagMap = nil;
     tagtagDelegate = nil;
     tagtagPins = nil;
+    tagtagThumbnailRequests = nil;
+    tagtagThumbnailCache = nil;
+    tagtagInitialLocation = kCLLocationCoordinate2DInvalid;
     tagtagFirstFixSeen = NO;
     tagtagInitialLocationPresent = NO;
     tagtagUserMoved = NO;

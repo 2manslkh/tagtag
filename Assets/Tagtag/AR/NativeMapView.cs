@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Tagtag.AR
 {
-    public sealed class NativeMapView : MonoBehaviour, IMapExperience, IMapLoadingExperience
+    public sealed class NativeMapView : MonoBehaviour, IMapExperience, IMapLoadingExperience, IAccountMap
     {
         [Serializable] private sealed class MapPin
         {
@@ -131,9 +131,16 @@ namespace Tagtag.AR
 #endif
         }
 
-        private void OnDestroy()
+        private void OnDestroy() => ResetAccount();
+
+        public void ResetAccount()
         {
             Hide();
+            lastLocation = null;
+            lastPins = null;
+            firstMountLogged = false;
+            IsLoading = false;
+            Error = "";
 #if UNITY_IOS && !UNITY_EDITOR
             TagtagMapDispose();
 #endif

@@ -124,6 +124,9 @@ namespace Tagtag.Services
             {
                 nearbyCacheUserId = State.user?.uid;
                 nearbyLastSuccess = default;
+                State.location = null;
+                State.locationSettingsRequired = false;
+                (Map as IAccountMap)?.ResetAccount();
             }
             SyncPlacementIdentity();
             if (State.user == null)
@@ -332,6 +335,8 @@ namespace Tagtag.Services
                 State.nearby = (items ?? Array.Empty<StickerSummary>()).ToList();
                 nearbyLastSuccess = DateTimeOffset.UtcNow;
                 ApplyBlocks();
+                if (State.selected != null && State.selected.id != State.mapSelection?.id)
+                    State.selected = State.nearby.FirstOrDefault(item => item.id == State.selected.id);
                 foreach (var item in State.nearby) if (!string.IsNullOrEmpty(item.designId)) StickerArtwork.Authorize(item.designId);
                 State.status = State.nearby.Count == 0 ? "No stickers nearby yet. Leave the first one." : "Little discoveries around you.";
                 UnityEngine.Debug.Log($"Explore nearby ready in {ElapsedMilliseconds(started)} ms ({State.nearby.Count} pins)");
@@ -394,7 +399,8 @@ namespace Tagtag.Services
         }
         public void SelectSticker(string id)
         {
-            State.selected = State.nearby.FirstOrDefault(item => item.id == id) ??
+            if (id != State.mapSelection?.id) State.mapSelection = null;
+            State.selected = id == null ? null : State.nearby.FirstOrDefault(item => item.id == id) ??
                 (State.mapSelection?.id == id ? State.mapSelection : null);
             State.error = ""; Notify();
         }

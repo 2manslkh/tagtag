@@ -156,6 +156,10 @@ namespace Tagtag
         void Hide();
         void Recenter(LocationFix location);
     }
+    public interface IAccountMap
+    {
+        void ResetAccount();
+    }
     public interface IMapLoadingExperience
     {
         event Action Changed;
