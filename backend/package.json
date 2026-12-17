@@ -10,12 +10,11 @@
     "start": "node src/server.js",
     "test": "node --test test/*.test.js",
     "test:emulator": "node --test test/*.emulator.test.js",
-    "cleanup": "node src/cleanup.js",
-    "mint:worker": "node src/mint-worker.js"
+    "cleanup": "node src/cleanup.js"
   },
   "dependencies": {
     "firebase-admin": "^13.5.0",
-    "viem": "^2.56.9",
+    "pg": "^8.23.1",
     "sharp": "^0.35.4"
   }
 }

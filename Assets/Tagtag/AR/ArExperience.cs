@@ -20,6 +20,10 @@ namespace Tagtag.AR
     public sealed class ArExperience : MonoBehaviour, IArExperience, IRecoveredStickerTap, IPlacementRevision, ICustomArtworkAr, IReferencePhotoAr
     {
 #if UNITY_IOS && !UNITY_EDITOR
+        [DllImport("__Internal")] private static extern int TagtagPortraitCameraPose(IntPtr session,
+            out Vector3 position, out Vector3 forward, out Vector3 up);
+        [DllImport("__Internal")] private static extern float TagtagProjectionError(IntPtr session, float x, float y, float z, float screenX, float screenY, int width, int height);
+        [DllImport("__Internal")] private static extern float TagtagSurfaceDepth(IntPtr session, float x, float y, int width, int height);
         [DllImport("__Internal")] private static extern int TagtagCameraAuthorizationStatus();
         [DllImport("__Internal")] private static extern void TagtagCameraRequestAccess();
 #endif
@@ -328,15 +332,22 @@ namespace Tagtag.AR
             camera.nearClipPlane = 0.05f;
             camera.farClipPlane = 30f;
             cameraManager = cameraObject.AddComponent<ARCameraManager>();
-            cameraBackground = cameraObject.AddComponent<ARCameraBackground>();
+            cameraObject.AddComponent<AROcclusionManager>();
+            cameraBackground = cameraObject.AddComponent<PlacementCameraBackground>();
             cameraManager.frameReceived += OnCameraFrame;
             presentation.Changed += OnCameraPresentationChanged;
+#if UNITY_IOS && !UNITY_EDITOR
+            camera.stereoTargetEye = StereoTargetEyeMask.None;
+#else
             var driver = cameraObject.AddComponent<TrackedPoseDriver>();
-            positionInput = new InputAction("AR position", binding: "<HandheldARInputDevice>/devicePosition");
-            rotationInput = new InputAction("AR rotation", binding: "<HandheldARInputDevice>/deviceRotation");
+            positionInput = new InputAction("AR position", binding: "<XRHMD>/centerEyePosition", expectedControlType: "Vector3");
+            positionInput.AddBinding("<HandheldARInputDevice>/devicePosition");
+            rotationInput = new InputAction("AR rotation", binding: "<XRHMD>/centerEyeRotation", expectedControlType: "Quaternion");
+            rotationInput.AddBinding("<HandheldARInputDevice>/deviceRotation");
             driver.positionInput = new InputActionProperty(positionInput);
             driver.rotationInput = new InputActionProperty(rotationInput);
             driver.ignoreTrackingState = true;
+#endif
             origin.Camera = camera;
             origin.CameraFloorOffsetObject = offset;
             origin.RequestedTrackingOriginMode = XROrigin.TrackingOriginMode.Device;
@@ -352,6 +363,7 @@ namespace Tagtag.AR
             if (!active || rig == null) return;
             presentation.ObserveSession(ARSession.state);
             presentation.Tick(Time.realtimeSinceStartupAsDouble);
+            ObserveScanMotion();
             UpdateMapReadiness();
             var tracking = IsTracking;
             var mapped = MapReady;
@@ -382,6 +394,44 @@ namespace Tagtag.AR
                 }
                 // The camera UI delivers recovered sticker taps through TryCollectAt.
             }
+        }
+
+        private float nextMotionSample;
+        private Vector3 lastCameraPosition;
+        private Quaternion lastCameraRotation;
+        private bool samplingScan;
+
+        private void ObserveScanMotion()
+        {
+            if (camera == null || paused || presetId == null)
+            {
+                samplingScan = false;
+                return;
+            }
+            if (samplingScan && Time.unscaledTime < nextMotionSample) return;
+            var pose = camera.transform;
+            if (samplingScan)
+            {
+                float distance = Vector3.Distance(pose.position, lastCameraPosition);
+                float angle = Quaternion.Angle(pose.rotation, lastCameraRotation);
+                float projectionError = -1f;
+#if UNITY_IOS && !UNITY_EDITOR
+                if (visual != null && ArKit != null)
+                {
+                    var point = origin.TrackablesParent.InverseTransformPoint(visual.transform.position);
+                    var screen = camera.WorldToScreenPoint(visual.transform.position);
+                    if (screen.z > 0f)
+                        projectionError = TagtagProjectionError(ArKit.nativePtr, point.x, point.y, point.z,
+                            screen.x, screen.y, Screen.width, Screen.height);
+                }
+#endif
+                Debug.Log($"[TagtagScan] tracking={IsTracking} planes={planes.trackables.count} " +
+                    $"placed={anchor != null} projectionErrorPx={projectionError:F1} cameraMotionCm={distance * 100f:F1} cameraRotationDeg={angle:F1}");
+            }
+            lastCameraPosition = pose.position;
+            lastCameraRotation = pose.rotation;
+            nextMotionSample = Time.unscaledTime + 1f;
+            samplingScan = true;
         }
 
         private void UpdateFoundSparkles(bool stickerVisible)
@@ -421,11 +471,10 @@ namespace Tagtag.AR
             GeometryUtility.CalculateFrustumPlanes(camera, frustumPlanes);
             foreach (var plane in planes.trackables)
             {
-                if (plane.trackingState != TrackingState.Tracking || plane.subsumedBy != null ||
-                    plane.boundary.Length < 3) continue;
+                if (plane.trackingState != TrackingState.Tracking || plane.subsumedBy != null) continue;
                 if (!surfaceHatches.TryGetValue(plane.trackableId, out var hatch) || hatch.Renderer == null)
                 {
-                    var hatchObject = Child("Placement surface hatch", plane.transform);
+                    var hatchObject = Child("Placement surface hatch", plane.transform.parent);
                     var filter = hatchObject.AddComponent<MeshFilter>();
                     filter.sharedMesh = new Mesh { name = "Placement surface polygon" };
                     filter.sharedMesh.MarkDynamic();
@@ -438,7 +487,15 @@ namespace Tagtag.AR
                 }
                 removedHatches.Remove(plane.trackableId);
                 var valid = hatchMeshBuilder.Rebuild(plane.boundary, hatch.Mesh);
-                var inView = valid && GeometryUtility.TestPlanesAABB(frustumPlanes, hatch.Renderer.bounds);
+                if (valid)
+                {
+                    // Commit the pose with the boundary sampled in that coordinate system.
+                    hatch.Object.transform.SetPositionAndRotation(plane.transform.position, plane.transform.rotation);
+                    hatch.Object.transform.localScale = plane.transform.localScale;
+                    hatch.LastValidAt = Time.unscaledTime;
+                }
+                var inView = Time.unscaledTime - hatch.LastValidAt <= 0.3f &&
+                    GeometryUtility.TestPlanesAABB(frustumPlanes, hatch.Renderer.bounds);
                 hatch.Renderer.enabled = show && hatchMaterial != null && inView;
                 visible |= inView;
             }
@@ -457,6 +514,7 @@ namespace Tagtag.AR
             public readonly GameObject Object;
             public readonly Mesh Mesh;
             public readonly MeshRenderer Renderer;
+            public float LastValidAt = float.NegativeInfinity;
 
             public SurfaceHatch(GameObject hatchObject, Mesh mesh, MeshRenderer renderer)
             {
@@ -520,7 +578,7 @@ namespace Tagtag.AR
                     return;
                 }
                 visual.transform.SetParent(anchor.transform, false);
-                visual.transform.localPosition = new Vector3(0f, 0.002f, 0f);
+                visual.transform.localPosition = Vector3.up * PlacementFlow.StickerSurfaceOffset;
                 visual.transform.localRotation = Quaternion.Euler(0f, twistDegrees, 0f) *
                     Quaternion.Euler(90f, 0f, 0f);
                 visual.transform.localScale = ArtworkScale(widthMeters);
@@ -544,6 +602,16 @@ namespace Tagtag.AR
             {
                 var plane = planes.GetPlane(hit.trackableId);
                 if (plane == null || plane.trackingState != TrackingState.Tracking || plane.subsumedBy != null) continue;
+#if UNITY_IOS && !UNITY_EDITOR
+                if (ArKit != null && camera != null)
+                {
+                    float depth = TagtagSurfaceDepth(ArKit.nativePtr, point.x / Screen.width,
+                        1f - point.y / Screen.height, Screen.width, Screen.height);
+                    float hitDepth = camera.WorldToViewportPoint(hit.pose.position).z;
+                    // Allow plane refinement and depth noise. Reject an occluded plane.
+                    if (depth > 0f && hitDepth > depth + Mathf.Max(0.05f, depth * 0.05f)) continue;
+                }
+#endif
                 pose = hit.pose;
                 return true;
             }
@@ -854,6 +922,15 @@ namespace Tagtag.AR
         private void OnCameraFrame(ARCameraFrameEventArgs frame)
         {
             if (!active || paused) return;
+#if UNITY_IOS && !UNITY_EDITOR
+            if (ArKit == null || TagtagPortraitCameraPose(ArKit.nativePtr, out var position,
+                out var forward, out var up) == 0)
+            {
+                cameraFrameAt = 0d;
+                return;
+            }
+            camera.transform.SetLocalPositionAndRotation(position, Quaternion.LookRotation(forward, up));
+#endif
             var textures = frame.textures;
             var validTextures = textures != null && frame.propertyNameIds != null &&
                 frame.propertyNameIds.Count == textures.Count;

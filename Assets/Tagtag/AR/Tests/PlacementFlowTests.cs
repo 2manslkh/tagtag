@@ -51,14 +51,15 @@ namespace Tagtag.AR.Tests
             Assert.That(PlacementFlow.ScanState(true, true, true, false, true), Is.EqualTo(PlacementScanState.FindingSurface));
         }
 
-        [Test]
-        public void DragMovesAlongTheOriginalPlaneOnly()
+        [TestCase(.005f)]
+        [TestCase(-.025f)]
+        public void DragMovesAlongTheOriginalPlaneOnly(float sampledHeight)
         {
             var original = new Pose(Vector3.zero, Quaternion.identity);
-            var samePlane = new Pose(new Vector3(.12f, .005f, .2f), Quaternion.identity);
+            var samePlane = new Pose(new Vector3(.12f, sampledHeight, .2f), Quaternion.identity);
             Assert.IsTrue(PlacementFlow.TryMoveOnOriginalPlane(original, samePlane, out var position));
             Assert.That(position.x, Is.EqualTo(.12f).Within(.0001f));
-            Assert.That(position.y, Is.EqualTo(.007f).Within(.0001f));
+            Assert.That(position.y, Is.EqualTo(.002f).Within(.0001f));
             Assert.IsFalse(PlacementFlow.TryMoveOnOriginalPlane(original,
                 new Pose(new Vector3(.12f, .04f, .2f), Quaternion.identity), out _));
             Assert.IsFalse(PlacementFlow.TryMoveOnOriginalPlane(original,

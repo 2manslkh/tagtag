@@ -1,3 +1,4 @@
+import { postgresStore } from './postgres.js';
 import { initializeApp, applicationDefault } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
@@ -150,6 +151,7 @@ export function createFirebaseAdapter({ projectId = process.env.GOOGLE_CLOUD_PRO
             const [files] = await bucket.getFiles({ prefix: 'designs/' });
             return [...new Set(files.map(file => /^designs\/([a-f0-9]{64})\/(?:artwork|thumbnail)\.png$/.exec(file.name)?.[1]).filter(Boolean))];
         },
-        db, bucket
+        db, bucket,
+        ...(process.env.TAGTAG_DATABASE_URL ? postgresStore(process.env.TAGTAG_DATABASE_URL) : {})
     };
 }

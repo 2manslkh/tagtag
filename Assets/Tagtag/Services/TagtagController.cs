@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace Tagtag.Services
 {
-    public sealed partial class TagtagController : ITagtagController, INftTransferController, IPhoneWalletController
+    public sealed partial class TagtagController : ITagtagController
     {
         public AppState State { get; } = new AppState();
         public IArExperience Ar { get; }
@@ -54,31 +54,17 @@ namespace Tagtag.Services
         private bool suspended;
         private string publicationStage;
         private long publicationStageStarted;
-        private readonly WalletBinding wallet;
-        private readonly Func<string, string> revealWalletPhrase;
-        private bool refreshingNfts;
-        private readonly NftTransfers transfers;
-        private readonly NftTransferStore transferStore;
 
         public TagtagController(ServiceConfiguration configuration, IArExperience ar, IMapExperience map, INativeIdentity identity,
             Func<CancellationToken, Task<LocationFix>> locateNearby = null,
             Func<LocationFix, Task<StickerSummary[]>> loadNearby = null,
             DeviceLocation deviceLocation = null, IStickerCreation stickerCreation = null,
-            Func<string, string, Task<string>> connectWallet = null,
-            Func<string, Task<string>> signWalletMessage = null,
-            Func<Task> disconnectWallet = null,
-            Func<string, string, string, Task<string>> restoreWallet = null,
-            Func<string, string> revealWalletPhrase = null,
-            Func<string, string, Task<string>> nftOwner = null,
-            Func<string, string, string, Task<string>> transferNft = null,
-            Func<string, Task<string>> transferStatus = null,
             Func<string, Task<PlacementPage>> loadPlacements = null,
             ILocationConfirmation locationConfirmation = null,
             Func<string, Task<PublicationLocationResult>> loadPublicationLocation = null,
             Func<string, LocationFix, CancellationToken, Task<RecoveryData>> loadRecovery = null)
         {
             this.locationConfirmation = locationConfirmation;
-            this.revealWalletPhrase = revealWalletPhrase;
             this.configuration = configuration;
             this.identity = identity;
             location = deviceLocation ?? new DeviceLocation();
@@ -89,20 +75,6 @@ namespace Tagtag.Services
             this.loadPublicationLocation = loadPublicationLocation ?? (async operationId =>
                 await api.Call<PublicationLocationResult>("GET", "/v1/publications/operations/" + Uri.EscapeDataString(operationId),
                     null, await session.Token()));
-            State.nftEnabled = configuration.nftEnabled;
-            if (configuration.nftEnabled && connectWallet != null && signWalletMessage != null && disconnectWallet != null)
-            {
-                wallet = new WalletBinding(connectWallet, signWalletMessage, disconnectWallet,
-                    token => api.Call<WalletStatus>("GET", "/v1/wallet", null, token),
-                    (address, token) => api.Call<WalletChallenge>("POST", "/v1/wallet/challenge", new WalletChallengeRequest { address = address }, token),
-                    (challengeId, signature, token) => api.Call<WalletStatus>("POST", "/v1/wallet/bind",
-                        new WalletBindRequest { challengeId = challengeId, signature = signature }, token), restoreWallet);
-                wallet.Changed += WalletChanged;
-            }
-            else if (configuration.nftEnabled) State.walletStatus = "delayed";
-            transferStore = new NftTransferStore(System.IO.Path.Combine(Application.persistentDataPath, "nft-transfers"));
-            if (nftOwner != null && transferNft != null && transferStatus != null)
-                transfers = new NftTransfers(transferStore.Save, nftOwner, transferNft, transferStatus);
             // Map browsing does not prove presence. Match the API's 5 km accuracy allowance;
             // recovery also accepts approximate fixes; collection retains the default 50 m check.
             this.locateNearby = locateNearby ?? (token => location.Current(token, maxAccuracyMeters: 5000));
@@ -117,7 +89,6 @@ namespace Tagtag.Services
             nearbyCacheUserId = State.user?.uid;
             SyncPlacementIdentity();
             State.accountOpen = State.user == null;
-            State.nftTransfers = transferStore.Read(State.user?.uid);
             State.collection = cache.Read(State.user?.uid);
             InitializeCreation(stickerCreation);
             RestorePublication();
@@ -137,7 +108,6 @@ namespace Tagtag.Services
             InvalidateCapture();
             CancelDiscovery();
             lifetimeCancellation.Cancel();
-            if (wallet != null) { wallet.Changed -= WalletChanged; _ = wallet.Clear(); }
             CancelNearby();
             location.Dispose();
             locationConfirmation?.Cancel();
@@ -295,16 +265,12 @@ namespace Tagtag.Services
             State.busy = true; State.error = ""; State.designError = ""; Notify();
             identity.SignIn(provider, configuration, credential =>
             {
-                accountGeneration++;
                 State.busy = false;
                 Run(async () =>
                 {
                     State.user = await session.SignIn(credential);
                     State.page = AppPage.Home;
                     State.accountOpen = false;
-                    State.nftTransfers = transferStore.Read(State.user.uid);
-                    State.nftDeletionAcknowledged = false;
-                    EnsureWallet();
                     State.collection = cache.Read(State.user.uid);
                     designs.ClaimGuest(State.user.uid); RestoreDesigns();
                     RestorePublication();
@@ -329,7 +295,6 @@ namespace Tagtag.Services
             location.Stop();
             accountGeneration++; session.SignOut(); State.user = null; recovery = null;
             nearbyLastSuccess = default;
-            ClearWallet();
             RestoreDesigns(); State.creationOpen = false; State.selectedDesign = "";
             blockedAuthors.Clear(); State.collection.Clear(); State.authored.Clear(); State.detail = null; State.selected = null;
             Ar.CancelPlacement(); pendingDraft = null; State.hasPendingPublication = false;
@@ -393,7 +358,6 @@ namespace Tagtag.Services
                 if (identityChanged)
                 {
                     State.user = session.Current; RestoreDesigns(); State.selectedDesign = "";
-                    if (State.user == null) ClearWallet();
                 }
                 if (nearbyCancellation == request)
                 {
@@ -485,7 +449,6 @@ namespace Tagtag.Services
                     if (!disposed)
                     {
                         State.user = session.Current;
-                        if (State.user == null) ClearWallet();
                         Notify();
                     }
                 }
@@ -872,11 +835,6 @@ namespace Tagtag.Services
         public void DeleteAccount()
         {
             if (!RequireAccount()) return;
-            if ((State.nftEnabled || State.collection.Any(item => !string.IsNullOrEmpty(item.nft?.status))) && !State.nftDeletionAcknowledged)
-            {
-                State.error = "Review your NFT transfers and acknowledge possible wallet access loss before deleting your account.";
-                Notify(); return;
-            }
             Run(async () =>
             {
                 string uid = State.user.uid;
@@ -885,8 +843,7 @@ namespace Tagtag.Services
                 foreach (var sticker in State.collection.Cast<StickerSummary>().Concat(State.authored).Concat(State.nearby))
                     if (!string.IsNullOrEmpty(sticker.designId)) StickerArtwork.Forget(sticker.designId);
                 session.SignOut(); accountGeneration++;
-                ClearWallet();
-                try { cache.Remove(uid); publications.Remove(uid); editablePublications.Remove(uid); localBlocks.Remove(uid); transferStore.Remove(uid); designs.Remove(uid); }
+                try { cache.Remove(uid); publications.Remove(uid); editablePublications.Remove(uid); localBlocks.Remove(uid); designs.Remove(uid); }
                 catch { /* Account access is revoked even when local file removal must wait. */ }
                 State.user = null; RestoreDesigns(); blockedAuthors.Clear(); State.collection.Clear(); State.authored.Clear(); State.nearby.Clear(); State.detail = null; State.selected = null;
                 pendingDraft = null; State.hasPendingPublication = false; recovery = null; Ar.CancelPlacement(); State.draftNote = State.draftTeaser = State.draftPlace = State.selectedPreset = State.selectedDesign = "";
@@ -912,90 +869,8 @@ namespace Tagtag.Services
         public void Resume()
         {
             if (!RequireAccount()) return;
-            EnsureWallet();
             if (!State.busy && State.user != null && configuration.Configured)
                 Run(async () => { synchronizing = true; try { await SyncAccount(); } finally { synchronizing = false; } }, true);
-        }
-        private void WalletChanged()
-        {
-            if (disposed) return;
-            State.walletAddress = State.user == null ? "" : wallet.Address;
-            State.walletStatus = State.user == null ? "" : wallet.Status;
-            Notify();
-        }
-        private void ClearWallet()
-        {
-            State.walletAddress = State.walletStatus = "";
-            State.nftTransfers = new List<NftTransfer>();
-            State.nftDeletionAcknowledged = false;
-            if (wallet != null) _ = wallet.Clear();
-        }
-        private void EnsureWallet()
-        {
-            if (disposed || wallet == null || session.Current == null) return;
-            string uid = session.Current.uid;
-            int generation = accountGeneration;
-            _ = wallet.Ensure(uid, async () =>
-            {
-                if (disposed || generation != accountGeneration || session.Current?.uid != uid)
-                    throw new OperationCanceledException();
-                string token = await session.Token();
-                if (disposed || generation != accountGeneration || session.Current?.uid != uid)
-                    throw new OperationCanceledException();
-                return token;
-            });
-        }
-        public async void RefreshNfts()
-        {
-            if (disposed || !configuration.nftEnabled || State.busy || refreshingNfts || session.Current == null) return;
-            EnsureWallet();
-            if (!State.collection.Any(item => item.nft != null && (item.nft.status == "pending" || item.nft.status == "delayed"))) return;
-            string uid = session.Current.uid;
-            int generation = accountGeneration;
-            refreshingNfts = true;
-            try
-            {
-                var collection = await api.Call<CollectionList>("GET", "/v1/collection", null, await session.Token());
-                if (disposed || generation != accountGeneration || session.Current?.uid != uid || State.busy) return;
-                State.collection = CollectionBook.Normalize(collection.items); ApplyBlocks(); SaveCollection();
-                if (State.detail != null) State.detail = State.collection.FirstOrDefault(item => item.id == State.detail.id);
-                Notify();
-            }
-            catch { /* Keep the collected sticker; a later foreground refresh retries. */ }
-            finally
-            {
-                refreshingNfts = false;
-                if (!disposed && generation == accountGeneration && session.Current == null)
-                {
-                    State.user = null; ClearWallet(); Notify();
-                }
-            }
-        }
-        public void AcknowledgeNftLoss(bool acknowledged) { State.nftDeletionAcknowledged = acknowledged; Notify(); }
-        public void TransferNft(string stickerId, string recipient)
-        {
-            if (!RequireAccount() || transfers == null) return;
-            Run(async () =>
-            {
-                string uid = State.user.uid;
-                await SyncAccount();
-                EnsureWallet();
-                if (wallet?.Status != "ready") throw new ApiFailure("Wait for your souvenir wallet to finish connecting, then retry.");
-                var sticker = State.collection.FirstOrDefault(item => item.id == stickerId);
-                await transfers.Send(uid, wallet.Address, sticker, (recipient ?? "").Trim(), State.nftTransfers);
-                State.status = "Check the transfer status below before deleting your account.";
-            });
-        }
-        public void RefreshNftTransfers()
-        {
-            if (!RequireAccount() || transfers == null) return;
-            Run(async () =>
-            {
-                EnsureWallet();
-                if (wallet?.Status != "ready") throw new ApiFailure("Wait for your souvenir wallet to finish connecting, then retry.");
-                await transfers.Refresh(State.user.uid, wallet.Address, State.nftTransfers);
-                State.status = "Transfer status refreshed.";
-            });
         }
         private void RestorePublication()
         {
@@ -1137,7 +1012,6 @@ namespace Tagtag.Services
                     if (State.user?.uid != session.Current?.uid)
                     { State.user = session.Current; RestoreDesigns(); State.selectedDesign = ""; }
                     else State.user = session.Current;
-                    if (State.user == null) ClearWallet();
                     Notify();
                     ResumeNearby();
                 }

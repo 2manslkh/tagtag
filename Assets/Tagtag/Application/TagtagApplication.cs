@@ -24,7 +24,6 @@ namespace Tagtag
             var ar = gameObject.AddComponent<ArExperience>();
             var map = gameObject.AddComponent<NativeMapView>();
             var identity = gameObject.AddComponent<NativeIdentity>();
-            configuration.nftEnabled = false;
             controller = new TagtagController(configuration, ar, map, identity,
                 locationConfirmation: gameObject.AddComponent<NativeLocationConfirmation>());
             gameObject.AddComponent<TagtagAppView>().Initialize(controller);
