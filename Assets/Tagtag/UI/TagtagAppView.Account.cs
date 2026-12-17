@@ -724,14 +724,23 @@ namespace Tagtag.UI
             Text(content, sticker.unavailable ? "This note is no longer available." : Safe(sticker.note, "No note available."), 17).style.marginTop = 7f;
             VisualElement actions = Row(content);
             actions.style.marginTop = 20f;
-            SetDisabled(Action(actions, "Report", null, false), true);
-            if (!string.IsNullOrEmpty(sticker.authorId)) SetDisabled(Action(actions, "Block author", null, false), true);
+            if (!sticker.unavailable) AddModerationActions(actions, state, sticker, false);
+        }
+
+        private void AddModerationActions(VisualElement actions, AppState state, StickerSummary sticker, bool compact)
+        {
+            if (!SignedIn(state) || sticker.authorId == state.user.uid) return;
+            actions.name = "Moderation actions";
+            actions.SetEnabled(!state.busy);
+            Action(actions, "Report", () => OpenReport(sticker.id), false, compact);
+            if (!string.IsNullOrEmpty(sticker.authorId))
+                Action(actions, "Block author", () => OpenBlock(sticker.authorId), false, compact);
         }
 
         private void BuildReportSheet(VisualElement content, AppState state)
         {
             Text(content, "Tell us what is wrong", 18, true);
-            Text(content, "Your report goes to moderation. The sticker remains hidden from no one until it is reviewed.", 14, false, Muted).style.marginTop = 6f;
+            Text(content, "A moderator will review your report. You can also block the author to hide their stickers now.", 14, false, Muted).style.marginTop = 6f;
             foreach (string reason in ReportReasons)
             {
                 string choice = reason;
@@ -802,7 +811,7 @@ namespace Tagtag.UI
                 return;
             }
             if (sheet == Sheet.Picker || sheet == Sheet.Creator) controller.CloseCreation();
-            if (sheet == Sheet.Collected && controller.State.detail != null) controller.CloseDetail();
+            if ((sheet == Sheet.Collected || sheet == Sheet.Report || sheet == Sheet.Block) && controller.State.detail != null) controller.CloseDetail();
             sheet = Sheet.None;
             sheetStickerId = null;
             sheetDesignId = null;

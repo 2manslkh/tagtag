@@ -828,7 +828,12 @@ namespace Tagtag.Services
         {
             State.nearby.RemoveAll(item => blockedAuthors.Contains(item.authorId));
             foreach (var item in State.collection)
-                if (blockedAuthors.Contains(item.authorId)) { item.unavailable = true; item.note = ""; if (!string.IsNullOrEmpty(item.designId)) StickerArtwork.Forget(item.designId); }
+                if (blockedAuthors.Contains(item.authorId))
+                {
+                    if (!string.IsNullOrEmpty(item.designId)) StickerArtwork.Forget(item.designId);
+                    item.unavailable = true;
+                    item.note = item.teaser = item.place = item.authorName = item.designId = item.presetId = "";
+                }
             if (State.selected != null && blockedAuthors.Contains(State.selected.authorId)) State.selected = null;
             if (State.mapSelection != null && blockedAuthors.Contains(State.mapSelection.authorId)) State.mapSelection = null;
             if (State.detail != null && blockedAuthors.Contains(State.detail.authorId)) State.detail = null;

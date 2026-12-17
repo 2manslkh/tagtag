@@ -501,6 +501,9 @@ namespace Tagtag.Tests
             using (var key = KeyDownEvent.GetPooled(new Event { type = EventType.KeyDown, keyCode = KeyCode.Return }))
             { key.target = bookCell; bookCell.SendEvent(key); }
             yield return Capture("collected-long-note");
+            foreach (string action in new[] { "Report", "Block author" })
+                Assert.That(document.rootVisualElement.Q<PaperSheet>().Query<Button>().ToList()
+                    .Single(button => button.text == action).enabledInHierarchy, Is.True);
             controller.State.detail = Sticker(0);
             controller.State.detail.unavailable = true;
             controller.State.detail.note = "";
@@ -692,12 +695,21 @@ namespace Tagtag.Tests
             Assert.That(discoveryButton.enabledSelf, Is.True, "Nearby reads must not disable discovery.");
             controller.State.nearbyLoading = false;
             controller.Notify();
-            foreach (string moderationTitle in new[] { "Report", "Block author" })
-            {
-                Button moderationButton = document.rootVisualElement.Query<Button>().ToList().First(button => button.text == moderationTitle);
-                Assert.That(moderationButton.enabledSelf, Is.False, moderationTitle + " must remain disabled.");
-            }
-            controller.State.selected = null;
+            Submit("Report");
+            yield return new WaitForSecondsRealtime(.4f);
+            Submit("Send report");
+            yield return new WaitForSecondsRealtime(.4f);
+            Assert.That(controller.Reported, Is.EqualTo("review-0"));
+            Submit("Block author");
+            yield return new WaitForSecondsRealtime(.4f);
+            Submit("Block author");
+            yield return new WaitForSecondsRealtime(.4f);
+            Assert.That(controller.Blocked, Is.EqualTo("author"));
+            Submit("Close preview");
+            yield return null;
+            yield return null;
+            Assert.That(controller.State.selected, Is.Null);
+            Assert.That(document.rootVisualElement.Query<Button>().ToList().Any(b => b.text == "Refresh nearby"), Is.True);
             controller.State.error = "Nearby stickers could not load. Check your connection and try again.";
             controller.Notify();
             yield return Capture("explore-error");
@@ -1280,8 +1292,9 @@ namespace Tagtag.Tests
             public void CancelPlacement() { State.selectedPreset = ""; State.hasCapturedSpot = false; Camera.CancelPlacement(); Notify(); }
             public void OpenCollected(string id) { State.detail = State.collection.Find(s => s.id == id); Notify(); }
             public void CloseDetail() { State.detail = null; Notify(); }
-            public void Report(string id, string reason) { }
-            public void Block(string authorId) { }
+            public string Reported, Blocked;
+            public void Report(string id, string reason) { if (!string.IsNullOrEmpty(reason)) Reported = id; }
+            public void Block(string authorId) { Blocked = authorId; }
             public void Withdraw(string id) { }
             public void DeleteAccount() { }
         }

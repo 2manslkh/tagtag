@@ -98,7 +98,7 @@ namespace Tagtag.UI
             exploreMapMessage.text = nearbyStatus.MapMessage;
             exploreMapMessage.style.display = string.IsNullOrEmpty(exploreMapMessage.text) ? DisplayStyle.None : DisplayStyle.Flex;
             StickerSummary selected = state.selected;
-            string key = selected == null ? "none:" + (state.nearby.Count == 0) : selected.id + ":" + selected.revision;
+            string key = selected == null ? "none:" + (state.nearby.Count == 0) : selected.id + ":" + selected.revision + ":" + selected.authorId + ":" + state.user?.uid;
             if (explorePreviewContents.NeedsRefresh(key))
             {
                 explorePreview.Clear();
@@ -133,11 +133,14 @@ namespace Tagtag.UI
                     exploreFindButton.style.marginTop = 10f;
                     VisualElement secondary = Row(explorePreview);
                     secondary.style.justifyContent = Justify.SpaceBetween;
-                    SetDisabled(Action(secondary, "Report", null, false, true), true);
-                    if (!string.IsNullOrEmpty(selected.authorId)) SetDisabled(Action(secondary, "Block author", null, false, true), true);
+                    AddModerationActions(secondary, state, selected, true);
                 }
             }
-            if (exploreFindButton != null) SetDisabled(exploreFindButton, state.busy);
+            if (exploreFindButton != null)
+            {
+                SetDisabled(exploreFindButton, state.busy);
+                explorePreview.Q("Moderation actions")?.SetEnabled(!state.busy);
+            }
             if (exploreRefreshButton != null)
             {
                 exploreRefreshButton.text = nearbyStatus.CanRefresh ? "Refresh nearby" : "Refreshing nearby…";
