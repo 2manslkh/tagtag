@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Unity.Collections;
 using UnityEngine;
+using UnityEngine.XR.ARSubsystems;
 
 namespace Tagtag.AR
 {
@@ -8,13 +9,43 @@ namespace Tagtag.AR
     public sealed class PlaneHatchMesh
     {
         private const float Epsilon = 0.000001f;
+        private const float EdgeTolerance = 0.006f;
+        private Mesh lastMesh;
+        private readonly List<Vector2> outline = new List<Vector2>(32);
         private readonly List<Vector2> points = new List<Vector2>(32);
         private readonly List<Vector3> vertices = new List<Vector3>(32);
         private readonly List<int> remaining = new List<int>(32);
         private readonly List<int> triangles = new List<int>(90);
 
-        public bool Rebuild(NativeArray<Vector2> boundary, Mesh mesh)
+        private float lastValidAt = float.NegativeInfinity;
+        public Pose SurfacePose { get; private set; }
+
+        public bool Observe(TrackingState tracking, Pose pose, NativeArray<Vector2> boundary, Mesh mesh, float now)
         {
+            if (tracking == TrackingState.None) lastValidAt = float.NegativeInfinity;
+            if (tracking == TrackingState.Tracking && Rebuild(boundary, mesh, pose))
+                lastValidAt = now;
+            return now - lastValidAt <= .3f;
+        }
+
+        public bool Rebuild(NativeArray<Vector2> boundary, Mesh mesh) => Rebuild(boundary, mesh, Pose.identity);
+
+        private bool MatchesOutline(NativeArray<Vector2> boundary, Pose pose)
+        {
+            if (outline.Count < 3 || boundary.Length != outline.Count) return false;
+            // Compare with the last rendered world positions so gradual changes accumulate.
+            for (var i = 0; i < boundary.Length; i++)
+            {
+                var previous = SurfacePose.position + SurfacePose.rotation * new Vector3(outline[i].x, 0f, outline[i].y);
+                var current = pose.position + pose.rotation * new Vector3(boundary[i].x, 0f, boundary[i].y);
+                if ((current - previous).sqrMagnitude > EdgeTolerance * EdgeTolerance) return false;
+            }
+            return true;
+        }
+
+        private bool Rebuild(NativeArray<Vector2> boundary, Mesh mesh, Pose pose)
+        {
+            if (mesh == lastMesh && MatchesOutline(boundary, pose)) return true;
             points.Clear();
             vertices.Clear();
             remaining.Clear();
@@ -87,6 +118,10 @@ namespace Tagtag.AR
             mesh.SetVertices(vertices);
             mesh.SetTriangles(triangles, 0);
             mesh.RecalculateBounds();
+            lastMesh = mesh;
+            SurfacePose = pose;
+            outline.Clear();
+            outline.AddRange(points);
             return true;
         }
 

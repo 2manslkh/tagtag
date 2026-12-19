@@ -1,6 +1,7 @@
 using NUnit.Framework;
 using Unity.Collections;
 using UnityEngine;
+using UnityEngine.XR.ARSubsystems;
 
 namespace Tagtag.AR.Tests
 {
@@ -38,6 +39,81 @@ namespace Tagtag.AR.Tests
                 }
                 finally { Object.DestroyImmediate(mesh); }
             }
+        }
+
+        [Test]
+        public void MillimetreJitterKeepsTheHatchStillButNewTableAreaAppearsImmediately()
+        {
+            var builder = new PlaneHatchMesh();
+            var mesh = new Mesh();
+            var boundary = new NativeArray<Vector2>(new[]
+            {
+                Vector2.zero, Vector2.right, Vector2.one, Vector2.up
+            }, Allocator.Temp);
+            try
+            {
+                Assert.IsTrue(builder.Rebuild(boundary, mesh));
+                var original = mesh.vertices;
+                foreach (float edge in new[] { .996f, 1.004f, .997f })
+                {
+                    boundary[2] = new Vector2(edge, 1f);
+                    Assert.IsTrue(builder.Rebuild(boundary, mesh));
+                    Assert.That(mesh.vertices, Is.EqualTo(original));
+                }
+                boundary[2] = new Vector2(1.15f, 1f);
+                Assert.IsTrue(builder.Rebuild(boundary, mesh));
+                Assert.That(mesh.bounds.max.x, Is.EqualTo(1.15f).Within(.0001f));
+            }
+            finally
+            {
+                boundary.Dispose();
+                Object.DestroyImmediate(mesh);
+            }
+        }
+
+        [Test]
+        public void SmallTableHeightCorrectionsDoNotShiftThePencilStrokes()
+        {
+            var hatch = new PlaneHatchMesh();
+            var mesh = new Mesh();
+            using var boundary = new NativeArray<Vector2>(new[]
+            {
+                Vector2.zero, Vector2.right, Vector2.one, Vector2.up
+            }, Allocator.Temp);
+            try
+            {
+                bool Sample(float height, float time) => hatch.Observe(TrackingState.Tracking,
+                    new Pose(Vector3.up * height, Quaternion.identity), boundary, mesh, time);
+                Assert.IsTrue(Sample(.8f, 1f));
+                Assert.IsTrue(Sample(.804f, 1.1f));
+                Assert.AreEqual(.8f, hatch.SurfacePose.position.y);
+                Assert.IsTrue(Sample(.82f, 1.2f));
+                Assert.AreEqual(.82f, hatch.SurfacePose.position.y);
+            }
+            finally { Object.DestroyImmediate(mesh); }
+        }
+
+        [Test]
+        public void BriefPlaneTrackingDipKeepsTheLastGoodPoseAndBoundaryThenExpires()
+        {
+            var hatch = new PlaneHatchMesh();
+            var mesh = new Mesh();
+            var table = new Pose(new Vector3(0f, .8f, 0f), Quaternion.identity);
+            using var boundary = new NativeArray<Vector2>(new[]
+            {
+                Vector2.zero, Vector2.right, Vector2.one, Vector2.up
+            }, Allocator.Temp);
+            try
+            {
+                Assert.IsFalse(hatch.Observe(TrackingState.Limited, table, boundary, mesh, 0f));
+                Assert.IsTrue(hatch.Observe(TrackingState.Tracking, table, boundary, mesh, 1f));
+                Assert.IsTrue(hatch.Observe(TrackingState.Limited, Pose.identity, default, mesh, 1.2f));
+                Assert.AreEqual(table, hatch.SurfacePose);
+                Assert.IsFalse(hatch.Observe(TrackingState.Limited, Pose.identity, default, mesh, 1.5f));
+                Assert.IsTrue(hatch.Observe(TrackingState.Tracking, table, boundary, mesh, 1.6f));
+                Assert.IsFalse(hatch.Observe(TrackingState.None, table, boundary, mesh, 1.7f));
+            }
+            finally { Object.DestroyImmediate(mesh); }
         }
 
         [Test]

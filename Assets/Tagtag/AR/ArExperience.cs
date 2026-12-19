@@ -69,7 +69,6 @@ namespace Tagtag.AR
         private double mapValidationStarted;
         private readonly Dictionary<TrackableId, SurfaceHatch> surfaceHatches = new Dictionary<TrackableId, SurfaceHatch>();
         private readonly List<TrackableId> removedHatches = new List<TrackableId>();
-        private readonly PlaneHatchMesh hatchMeshBuilder = new PlaneHatchMesh();
         private readonly Plane[] frustumPlanes = new Plane[6];
         private Material hatchMaterial;
         private bool hatchMaterialChecked;
@@ -471,9 +470,10 @@ namespace Tagtag.AR
             GeometryUtility.CalculateFrustumPlanes(camera, frustumPlanes);
             foreach (var plane in planes.trackables)
             {
-                if (plane.trackingState != TrackingState.Tracking || plane.subsumedBy != null) continue;
+                if (plane.trackingState == TrackingState.None || plane.subsumedBy != null) continue;
                 if (!surfaceHatches.TryGetValue(plane.trackableId, out var hatch) || hatch.Renderer == null)
                 {
+                    if (plane.trackingState != TrackingState.Tracking) continue;
                     var hatchObject = Child("Placement surface hatch", plane.transform.parent);
                     var filter = hatchObject.AddComponent<MeshFilter>();
                     filter.sharedMesh = new Mesh { name = "Placement surface polygon" };
@@ -486,16 +486,16 @@ namespace Tagtag.AR
                     surfaceHatches[plane.trackableId] = hatch;
                 }
                 removedHatches.Remove(plane.trackableId);
-                var valid = hatchMeshBuilder.Rebuild(plane.boundary, hatch.Mesh);
-                if (valid)
+                var tracked = plane.transform;
+                var recent = hatch.Builder.Observe(plane.trackingState, new Pose(tracked.position, tracked.rotation),
+                    plane.boundary, hatch.Mesh, Time.unscaledTime);
+                if (recent)
                 {
-                    // Commit the pose with the boundary sampled in that coordinate system.
-                    hatch.Object.transform.SetPositionAndRotation(plane.transform.position, plane.transform.rotation);
-                    hatch.Object.transform.localScale = plane.transform.localScale;
-                    hatch.LastValidAt = Time.unscaledTime;
+                    var pose = hatch.Builder.SurfacePose;
+                    hatch.Object.transform.SetPositionAndRotation(pose.position, pose.rotation);
+                    hatch.Object.transform.localScale = tracked.localScale;
                 }
-                var inView = Time.unscaledTime - hatch.LastValidAt <= 0.3f &&
-                    GeometryUtility.TestPlanesAABB(frustumPlanes, hatch.Renderer.bounds);
+                var inView = recent && GeometryUtility.TestPlanesAABB(frustumPlanes, hatch.Renderer.bounds);
                 hatch.Renderer.enabled = show && hatchMaterial != null && inView;
                 visible |= inView;
             }
@@ -514,7 +514,7 @@ namespace Tagtag.AR
             public readonly GameObject Object;
             public readonly Mesh Mesh;
             public readonly MeshRenderer Renderer;
-            public float LastValidAt = float.NegativeInfinity;
+            public readonly PlaneHatchMesh Builder = new PlaneHatchMesh();
 
             public SurfaceHatch(GameObject hatchObject, Mesh mesh, MeshRenderer renderer)
             {
