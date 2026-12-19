@@ -433,7 +433,7 @@ namespace Tagtag.UI
                 !ar.HasPlacementPreview && !state.hasCapturedSpot && !state.hasPendingPublication)
                 stickScanRecovery.text = ar.Status ?? placement.Guidance;
             if (!trackingPaused && selected && ar?.ScanState == PlacementScanState.Placed)
-                stickScanRecovery.text = "Scan a wider area with nearby edges and objects. STICK unlocks when the map is verified.";
+                stickScanRecovery.text = "Keep the sticker in view and scan nearby edges until STICK is ready.";
             if (!selected && state.selected != null && ar != null)
                 stickScanRecovery.text = ar.Status ?? "";
             stickScanRecovery.style.display = string.IsNullOrEmpty(stickScanRecovery.text) ? DisplayStyle.None : DisplayStyle.Flex;

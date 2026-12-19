@@ -350,6 +350,7 @@ namespace Tagtag.Tests
             controller.Camera.ScanState = PlacementScanState.Placed;
             controller.Notify();
             yield return Capture("camera-adjusting-preview");
+            StringAssert.Contains("Keep the sticker in view", scanRecovery.text);
             Assert.That(document.rootVisualElement.Q<Label>("STICK scan label").text, Is.EqualTo("Scan surroundings"));
             Assert.That(document.rootVisualElement.Q<PaperScanProgress>("STICK scan progress").Progress, Is.EqualTo(2f / 3f).Within(.001f));
             AssertCenteredStickControls();
