@@ -13,22 +13,24 @@ Use the updated tagtag app on the iPhone 15 Pro Max. Allow camera and Precise Lo
 
 ## Place and scan
 
-1. Select a sticker and point at a textured, well-lit floor or wall. Expect **Find surface**, then **Place sticker** when a surface is detected.
-2. Check that the detected area has translucent yellow pencil strokes. The camera image should remain visible, and strokes should stop at the detected boundary.
-3. Tap the area, drag, pinch, and rotate the sticker. Expect **Scan surroundings**, then **Scan ready** when AR mapping is ready. Move slowly around the placement if needed.
-   The camera and Write note should explain scanning from several angles. **Continue scanning** should close the note sheet while keeping your text.
-4. Cover the camera or briefly background the app. Ready must withdraw when tracking is lost; recover by moving slowly. Open and close a sheet and confirm the scan state does not reset just because the surface fill is hidden.
+1. Choose a sticker. Try a textured table, a plain table near an edge and a wall. Start with the phone still, then move it slowly sideways. Record the time from **Find surface** to **Place sticker** and whether bringing an edge into view helps.
+2. Watch the yellow pencil strokes for ten seconds while holding still, then move to an oblique angle. The area should expand as the phone sees more of the surface. Watch for flashing, sliding or fill outside the surface. On a LiDAR device, move an object in front of the patch and check that it covers the strokes.
+3. Tap in empty space and check the retry guidance. Open and close the picker to hide and restore the guide. Taps behind the picker, drags, long presses and two-finger touches must leave the surface empty.
+4. Tap just inside the edge as the yellow area changes. A single upright sticker should appear at the tap, flush with the surface.
+5. Walk around the preview as more of the surface comes into view. Check for drift or jumps as planes merge. Drag along the same surface, pinch and twist. The sticker should stay on its original surface at the new size and angle.
+6. During **Scan surroundings**, include nearby edges and objects from more than one angle. Keep the sticker in view. Verify tracking loss disables capture.
+7. Repeat on an iPhone without LiDAR when available. Record device, iOS version, build, lighting and results in [Device verification](DEVICE_VERIFICATION.md).
 
 ## Note and publish
 
-1. Open **Write note** after placement. It must not show a design-library “Route not found” error.
-2. Enter the note, teaser, and place; publish after scan and location requirements are met. Record any disabled-button guidance and elapsed time from tapping Publish to completion.
+1. Once the label reads **Tap STICK to capture**, tap **STICK**. Check that the note sheet opens without a design-library error.
+2. Enter **Title** and **Your note**, then publish. Record any disabled-button guidance and elapsed time from tapping Publish to completion.
 3. Create a second sticker and confirm it appears in My designs after saving. If saving fails, the creator should show an error and retry option; your note should remain intact.
 
 ## Shared preview and sheets
 
 1. Publish a new sticker with the sticker and its surroundings visible to the camera. On another phone running this updated app, start finding it nearby.
-2. Expect an **Original spot** thumbnail above the camera controls. Tap it to enlarge the saved scene; close it and compare with the live camera. Viewing the photo must not unlock the note or count as finding the sticker.
+2. Expect an **Original spot** thumbnail above the camera controls. Check that the captured photo shows the sticker without the yellow guides. Enlarge the photo, then close it and compare the scene with the live camera. Viewing the photo must not unlock the note or count as finding the sticker.
 3. Older stickers should show **No reference photo** and remain discoverable. Both phones need this update to read new photo-bearing AR maps.
 4. Open the inventory, creator, Write note, and photo sheets. Their paper background should reach the bottom edge without a transparent gap. Content should stay above the home indicator. Open the keyboard and check that note fields remain reachable.
 

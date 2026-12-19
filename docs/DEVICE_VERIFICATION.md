@@ -1,5 +1,15 @@
 # Device verification
 
+## Surface detection and placement — 2026-12-19
+
+Source through `efe1d74` passed 243 Edit Mode tests and 49 graphics Play Mode tests in Unity 6000.5.5f1. ARKit preparation, iOS export and an unsigned Debug build for arm64 iPhone succeeded. The built app contains both AR shaders and the native plane attachment and depth functions.
+
+- The render test reproduced yellow strokes disappearing with an 8 mm depth error. They stayed visible after the fix and disappeared behind an object 8 cm in front. The [hatch render](verification/surface-placement/tagtag-plane-hatch-render.png) shows the concave boundary on a synthetic background.
+- Simulated wall and tabletop tests covered boundary updates, brief tracking dips, stale geometry, taps in cutouts and initial artwork orientation. The mounted camera screen accepted a tap between guide updates and blocked taps through the picker.
+- The [finding](verification/surface-placement/camera-finding-surface.png) and [ready](verification/surface-placement/camera-surface-ready.png) captures show the guidance over a simulated camera feed.
+
+No device installation or live AR session was run. The [device checks](CREATOR_SCAN_TEST_GUIDE.md#place-and-scan) cover detection on plain surfaces, LiDAR occlusion, drift during plane refinement and recovery on another phone.
+
 ## 0.4.0 (9) — 2026-12-17
 
 The isolated iPhone 17 simulator fixture passed on iOS 26.2 and 27.0. It checked Keychain recovery visibility for the matching synthetic session, account switching and sign-out, then map disposal, thumbnails, overlapping pins, dense lists, selection and refresh. The fixture never requests recovery words. Reproduce with `bash scripts/test-map-overlap.sh SIMULATOR_UDID` on a booted simulator.
