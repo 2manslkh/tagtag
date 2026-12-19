@@ -1,8 +1,22 @@
 # Beta distribution
 
+## v0.4.1 (10) — 2026-12-19
+
+This iPhone update focuses on placing stickers on floors, walls and tables.
+
+- The yellow guide stays steadier while the phone refines a surface. Taps near an updated edge can use the latest tracked boundary.
+- The camera matches its position and angle to the video frame to reduce sliding during a tilt. Small errors in floor depth are less likely to cut through the artwork.
+- On phones with depth data, STICK waits if an object blocks the center of the sticker. The camera reminds you to keep the sticker in view while scanning.
+
+### What to test
+
+Place a sticker across a floor seam, then slowly tilt the phone up and back down. Check whether the sticker stays whole and lined up with the seam. Repeat on a wall or table. If you see flickering, sliding or clipping, include your iPhone model and the surface in your feedback.
+
+This build uses the [same separate beta API as 0.4.0](#beta-configuration). The [device log](DEVICE_VERIFICATION.md) covers the development build and the remaining live checks.
+
 ## v0.4.0 (9) — 2026-12-17
 
-Apple validated [0.4.0 (9)](https://appstoreconnect.apple.com/apps/6816329625/testflight/ios/374b0e57-d8da-48b2-af95-49b2d6ea4d8b). The external **tagtag Public Beta** group showed **Waiting for Review** after submission with automatic tester notification enabled. The [public invitation](https://testflight.apple.com/join/cUnAbdSY) remains active. The new build needs Apple’s approval before external testers can install it.
+App Store Connect showed [0.4.0 (9)](https://appstoreconnect.apple.com/apps/6816329625/testflight/ios/374b0e57-d8da-48b2-af95-49b2d6ea4d8b) as **Testing** in **tagtag Public Beta** on 19 December. The [public invitation](https://testflight.apple.com/join/cUnAbdSY) remains active.
 
 The encryption questionnaire records standard encryption in addition to Apple’s OS because the binary includes Unity TLS. The French App Store distribution answer was No for this TestFlight release. The App Store version remains a draft with availability unset. Revisit [Apple’s documentation requirements](https://developer.apple.com/help/app-store-connect/reference/app-information/export-compliance-documentation-for-encryption/) before any French storefront launch.
 
