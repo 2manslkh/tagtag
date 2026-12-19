@@ -1,5 +1,13 @@
 # Device verification
 
+## Floor sticker clipping — 2026-12-19
+
+In the iPhone 15 Pro Max recording, a straight edge cuts through the sticker at 2.58 s. It disappears by 2.71 s, returns at 3.82 s and starts disappearing again at 5.04 s. STICK stays available. The note sheet confirms capture at 5.56 s. The recording does not show the saved photo or the phone's depth measurements.
+
+With the anchor fixed, the Unity render test reproduced clipping at 40° with a simulated floor height error of 1.6 cm. After adjusting the depth tolerance, three sample points across the artwork stayed visible through the tilt. A foreground surface 16 cm above the sticker still hid it. When depth is available, capture also checks for an obstruction at the sticker's center. The [scan guidance](verification/surface-placement/camera-adjusting-preview.png) shows the simulated camera screen.
+
+Unity 6000.5.5f1 passed 253 Edit Mode and 50 Play Mode tests. ARKit preparation, iOS export, Xcode Debug build and signature verification passed for 0.4.0 (9) using the beta API. Physical verification of the clipping fix is pending. Repeat the tilt test below, cover the sticker's center with an object clearly in front of it, then uncover it. Confirm that STICK pauses during obstruction and the captured photo shows the sticker.
+
 ## Floor sticker alignment — 2026-12-19
 
 On the iPhone 15 Pro Max, the owner reported that the whole sticker slid relative to the floor during upward tilt and caught up when motion stopped. The previous build sampled the latest camera pose separately from the video frame. The test reproduces one possible cause. Live frame timing from the phone was unavailable.
