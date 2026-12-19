@@ -8,7 +8,11 @@ Source through `efe1d74` passed 243 Edit Mode tests and 49 graphics Play Mode te
 - Simulated wall and tabletop tests covered boundary updates, brief tracking dips, stale geometry, taps in cutouts and initial artwork orientation. The mounted camera screen accepted a tap between guide updates and blocked taps through the picker.
 - The [finding](verification/surface-placement/camera-finding-surface.png) and [ready](verification/surface-placement/camera-surface-ready.png) captures show the guidance over a simulated camera feed.
 
-No device installation or live AR session was run. The [device checks](CREATOR_SCAN_TEST_GUIDE.md#place-and-scan) cover detection on plain surfaces, LiDAR occlusion, drift during plane refinement and recovery on another phone.
+### iPhone 15 Pro Max
+
+On 19 December 2026, a development-signed Debug build from `ee892f4` was installed over the existing development copy on an iPhone 15 Pro Max running iOS 27.2.1. The app kept its 0.4.0 (9) version and used the 0.4.0 beta API from an isolated export. The packaged app passed signature, device profile and AR resource checks. CoreDevice confirmed launch from the updated bundle and the same process was still running after startup. No uninstall or TestFlight upload was performed.
+
+Live placement remains unverified. The [device checks](CREATOR_SCAN_TEST_GUIDE.md#place-and-scan) cover detection on plain surfaces, LiDAR occlusion, drift during plane refinement and recovery on another phone.
 
 ## 0.4.0 (9) — 2026-12-17
 
