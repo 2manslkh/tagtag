@@ -24,6 +24,10 @@ namespace Tagtag.AR
             return !IsBlocked && cameraScreenRect.Contains(point);
         }
 
+        // Match SurfaceProjection.cginc. A missing depth map must not block non-LiDAR phones.
+        public static bool SurfaceVisible(float stickerDepth, float measuredDepth) =>
+            measuredDepth <= 0f || stickerDepth <= measuredDepth + Mathf.Clamp(measuredDepth * .05f, .05f, .08f);
+
         public static bool ShouldOutline(bool selected, bool tracking, bool busy, bool hasPreview, bool blocked)
         {
             return selected && tracking && !busy && !hasPreview && !blocked;

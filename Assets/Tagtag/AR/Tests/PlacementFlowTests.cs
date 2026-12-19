@@ -28,6 +28,18 @@ namespace Tagtag.AR.Tests
             Assert.IsTrue(flow.SetInteraction(new Rect(20f, 121f, 300f, 480f), true));
         }
 
+        [TestCase(2f, 0f, true)]
+        [TestCase(1f, .96f, true)]
+        [TestCase(1f, .92f, false)]
+        [TestCase(2f, 1.93f, true)]
+        [TestCase(2f, 1.91f, false)]
+        [TestCase(4f, 3.89f, false)]
+        public void PlacementAndCaptureAllowSmallFloorErrorsButRejectForegroundObjects(
+            float stickerDepth, float measuredDepth, bool visible)
+        {
+            Assert.AreEqual(visible, PlacementFlow.SurfaceVisible(stickerDepth, measuredDepth));
+        }
+
         [Test]
         public void SurfaceOutlinesAppearOnlyWhileFindingAPlacement()
         {

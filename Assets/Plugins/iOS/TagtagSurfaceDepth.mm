@@ -49,7 +49,9 @@ extern "C" float TagtagSurfaceDepth(const TagtagNativeSession *native, float x, 
 {
     if (width <= 0 || height <= 0) return 0;
     ARFrame *frame = CurrentFrame(native);
-    CVPixelBufferRef map = frame.sceneDepth.depthMap;
+    // Match AROcclusionManager's default temporal smoothing when supported.
+    ARDepthData *depth = frame.smoothedSceneDepth ?: frame.sceneDepth;
+    CVPixelBufferRef map = depth.depthMap;
     if (!map || CVPixelBufferGetPixelFormatType(map) != kCVPixelFormatType_DepthFloat32)
         return 0;
     // The app locks its camera interface to portrait.

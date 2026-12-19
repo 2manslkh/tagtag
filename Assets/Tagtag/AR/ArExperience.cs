@@ -27,6 +27,9 @@ namespace Tagtag.AR
         [DllImport("__Internal")] private static extern float TagtagSurfaceDepth(IntPtr session, float x, float y, int width, int height);
         [DllImport("__Internal")] private static extern int TagtagCameraAuthorizationStatus();
         [DllImport("__Internal")] private static extern void TagtagCameraRequestAccess();
+        private int depthSampleFrame = -1;
+        private Vector2 depthSamplePoint;
+        private float depthSampleMeters;
 #endif
 
         public event Action Changed;
@@ -650,15 +653,8 @@ namespace Tagtag.AR
                     if (hatch.Builder.TryHit(ray, tracked, Time.unscaledTime, out var hit)) Consider(plane, hit);
                 }
             }
-            if (nearestPlane == null) return false;
-#if UNITY_IOS && !UNITY_EDITOR
-            if (ArKit != null)
-            {
-                float depth = TagtagSurfaceDepth(ArKit.nativePtr, point.x / Screen.width,
-                    1f - point.y / Screen.height, Screen.width, Screen.height);
-                if (depth > 0f && nearest > depth + Mathf.Max(0.05f, depth * 0.05f)) return false;
-            }
-#endif
+            if (nearestPlane == null || !SurfaceVisibleAt(point.x / Screen.width, point.y / Screen.height, nearest))
+                return false;
             surface = nearestPlane;
             pose = nearestPose;
             return true;
@@ -715,6 +711,26 @@ namespace Tagtag.AR
             return false;
         }
 
+        private bool SurfaceVisibleAt(float viewportX, float viewportY, float cameraDepth)
+        {
+#if UNITY_IOS && !UNITY_EDITOR
+            if (ArKit != null)
+            {
+                // Scan feedback and capture readiness can ask about the same pixel several times.
+                var point = new Vector2(viewportX, viewportY);
+                if (depthSampleFrame != cameraFrameNumber || depthSamplePoint != point)
+                {
+                    depthSampleMeters = TagtagSurfaceDepth(ArKit.nativePtr, viewportX, 1f - viewportY,
+                        Screen.width, Screen.height);
+                    depthSampleFrame = cameraFrameNumber;
+                    depthSamplePoint = point;
+                }
+                return PlacementFlow.SurfaceVisible(cameraDepth, depthSampleMeters);
+            }
+#endif
+            return true;
+        }
+
         private bool ReferencePhotoSceneReady()
         {
             if (camera == null || cameraBackground == null ||
@@ -729,7 +745,7 @@ namespace Tagtag.AR
             if (!GeometryUtility.TestPlanesAABB(frustumPlanes, renderer.bounds)) return false;
             Vector3 center = camera.WorldToViewportPoint(renderer.bounds.center);
             return center.z > camera.nearClipPlane && center.x >= 0f && center.x <= 1f &&
-                center.y >= 0f && center.y <= 1f;
+                center.y >= 0f && center.y <= 1f && SurfaceVisibleAt(center.x, center.y, center.z);
         }
 
         private Vector3 ArtworkScale(float width) => customArtwork == null ? Vector3.one * width :
