@@ -14,10 +14,11 @@ static ARFrame *CurrentFrame(const TagtagNativeSession *native)
 struct TagtagVector3 { float x, y, z; };
 
 extern "C" int TagtagPortraitCameraPose(const TagtagNativeSession *native, TagtagVector3 *position,
-                                        TagtagVector3 *forward, TagtagVector3 *up)
+                                        TagtagVector3 *forward, TagtagVector3 *up, int64_t *timestampNs)
 {
     ARFrame *frame = CurrentFrame(native);
     if (!frame) return 0;
+    *timestampNs = std::llround(frame.timestamp * 1e9);
     simd_float4x4 pose = simd_inverse([frame.camera viewMatrixForOrientation:UIInterfaceOrientationPortrait]);
     // ARKit world space is right-handed. Its camera looks down local -Z.
     const auto p = pose.columns[3], back = pose.columns[2], top = pose.columns[1];
@@ -30,10 +31,13 @@ extern "C" int TagtagPortraitCameraPose(const TagtagNativeSession *native, Tagta
 // Compare Unity's projection of the sticker with ARKit's projection onto the
 // live portrait video. Return only the pixel distance, never an image or pose.
 extern "C" float TagtagProjectionError(const TagtagNativeSession *native, float x, float y,
-                                       float z, float screenX, float screenY, int width, int height)
+                                       float z, float screenX, float screenY, int width, int height,
+                                       int64_t imageTimeNs)
 {
     ARFrame *frame = CurrentFrame(native);
     if (!frame || width <= 0 || height <= 0) return -1;
+    // A newer camera sample measures motion, not projection error.
+    if (imageTimeNs <= 0 || std::abs(frame.timestamp * 1e9 - imageTimeNs) > 1000.0) return -1;
     simd_float3 point = {x, y, -z};
     CGPoint uv = [frame.camera projectPoint:point orientation:UIInterfaceOrientationPortrait
                                viewportSize:CGSizeMake(width, height)];

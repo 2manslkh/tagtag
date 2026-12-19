@@ -21,8 +21,9 @@ namespace Tagtag.AR
     {
 #if UNITY_IOS && !UNITY_EDITOR
         [DllImport("__Internal")] private static extern int TagtagPortraitCameraPose(IntPtr session,
-            out Vector3 position, out Vector3 forward, out Vector3 up);
-        [DllImport("__Internal")] private static extern float TagtagProjectionError(IntPtr session, float x, float y, float z, float screenX, float screenY, int width, int height);
+            out Vector3 position, out Vector3 forward, out Vector3 up, out long timestampNs);
+        [DllImport("__Internal")] private static extern float TagtagProjectionError(IntPtr session, float x,
+            float y, float z, float screenX, float screenY, int width, int height, long imageTimeNs);
         [DllImport("__Internal")] private static extern float TagtagSurfaceDepth(IntPtr session, float x, float y, int width, int height);
         [DllImport("__Internal")] private static extern int TagtagCameraAuthorizationStatus();
         [DllImport("__Internal")] private static extern void TagtagCameraRequestAccess();
@@ -101,6 +102,7 @@ namespace Tagtag.AR
         private Coroutine recoveryRoutine;
         private Coroutine captureRoutine;
         private int cameraFrameNumber;
+        private readonly CameraFramePoses cameraPoses = new CameraFramePoses();
         private readonly CameraPresentation presentation = new CameraPresentation();
         private readonly CameraSuspension suspension = new CameraSuspension();
         private Coroutine permissionRoutine;
@@ -321,7 +323,7 @@ namespace Tagtag.AR
             var sessionObject = Child("AR session", rig.transform);
             session = sessionObject.AddComponent<ARSession>();
             sessionObject.AddComponent<ARInputManager>();
-            session.matchFrameRateRequested = false;
+            session.matchFrameRateRequested = true;
             var originObject = Child("XR origin", rig.transform);
             origin = originObject.AddComponent<XROrigin>();
             var offset = Child("Camera offset", origin.transform);
@@ -368,6 +370,7 @@ namespace Tagtag.AR
             ObserveScanMotion();
             UpdateMapReadiness();
             var tracking = IsTracking;
+            if (!tracking) cameraPoses.Clear();
             var mapped = MapReady;
             var anchorTracking = anchor != null && anchor.trackingState == TrackingState.Tracking;
             UpdatePlacementGuidance();
@@ -424,7 +427,7 @@ namespace Tagtag.AR
                     var screen = camera.WorldToScreenPoint(visual.transform.position);
                     if (screen.z > 0f)
                         projectionError = TagtagProjectionError(ArKit.nativePtr, point.x, point.y, point.z,
-                            screen.x, screen.y, Screen.width, Screen.height);
+                            screen.x, screen.y, Screen.width, Screen.height, cameraPoses.ImageTimeNs);
                 }
 #endif
                 Debug.Log($"[TagtagScan] tracking={IsTracking} planes={planes.trackables.count} " +
@@ -967,12 +970,14 @@ namespace Tagtag.AR
             if (!active || paused) return;
 #if UNITY_IOS && !UNITY_EDITOR
             if (ArKit == null || TagtagPortraitCameraPose(ArKit.nativePtr, out var position,
-                out var forward, out var up) == 0)
+                out var forward, out var up, out var sampleTimeNs) == 0)
             {
                 cameraFrameAt = 0d;
                 return;
             }
-            camera.transform.SetLocalPositionAndRotation(position, Quaternion.LookRotation(forward, up));
+            var view = cameraPoses.ForImage(frame.timestampNs, sampleTimeNs,
+                new Pose(position, Quaternion.LookRotation(forward, up)));
+            camera.transform.SetLocalPositionAndRotation(view.position, view.rotation);
 #endif
             var textures = frame.textures;
             var validTextures = textures != null && frame.propertyNameIds != null &&
@@ -1143,6 +1148,7 @@ namespace Tagtag.AR
 
         private void OnCameraPresentationChanged()
         {
+            if (presentation.State != CameraPresentationState.Live) cameraPoses.Clear();
             switch (presentation.State)
             {
                 case CameraPresentationState.Unavailable:
