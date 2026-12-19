@@ -211,13 +211,13 @@ namespace Tagtag.AR
                 SetStatus("Tracking is not ready. Scan the surroundings and try again.");
                 return;
             }
-            if (!TrySurface(screenPoint, out var pose))
+            if (!TrySurface(screenPoint, out var pose, out var plane))
             {
                 SetStatus(HasPlacementSurface ? "Try another spot inside the yellow area." :
                     "No surface here yet. Try a wall or table with more detail.");
                 return;
             }
-            PlaceAnchor(PlacementFlow.StickerPose(pose, camera.transform.rotation));
+            PlaceAnchor(plane, PlacementFlow.StickerPose(pose, camera.transform.rotation));
         }
 
         public void AdjustPlacement(float widthMeters, float rotationDegrees, Vector2? screenPoint = null)
@@ -230,7 +230,7 @@ namespace Tagtag.AR
             float previousWidth = this.widthMeters;
             float previousRotation = twistDegrees;
             if (screenPoint.HasValue && placementFlow.Allows(screenPoint.Value) &&
-                !TouchOnUi(screenPoint.Value) && TrySurface(screenPoint.Value, out var pose) &&
+                !TouchOnUi(screenPoint.Value) && TrySurface(screenPoint.Value, out var pose, out _) &&
                 PlacementFlow.TryMoveOnOriginalPlane(new Pose(anchor.transform.position, anchor.transform.rotation),
                     pose, out var position)) visual.transform.position = position;
             this.widthMeters = Mathf.Clamp(widthMeters, 0.1f, 0.5f);
@@ -552,7 +552,7 @@ namespace Tagtag.AR
             surfaceHatches.Clear();
         }
 
-        private async void PlaceAnchor(Pose pose)
+        private async void PlaceAnchor(ARPlane plane, Pose pose)
         {
             busy = true;
             var attempt = ++generation;
@@ -560,18 +560,24 @@ namespace Tagtag.AR
             UpdatePlacementGuidance();
             try
             {
-                var result = await anchors.TryAddAnchorAsync(pose);
+                // A plane attachment lets the anchor follow later ARKit surface corrections.
+                var placed = anchors.descriptor.supportsTrackableAttachments ? anchors.AttachAnchor(plane, pose) : null;
+                if (placed == null && Tracked(plane))
+                {
+                    var result = await anchors.TryAddAnchorAsync(pose);
+                    if (result.status.IsSuccess()) placed = result.value;
+                }
                 if (attempt != generation || !this)
                 {
-                    if (result.value != null) Destroy(result.value.gameObject);
+                    if (placed != null) Destroy(placed.gameObject);
                     return;
                 }
-                if (!result.status.IsSuccess() || result.value == null)
+                if (placed == null)
                 {
                     SetStatus("Could not attach there. Choose another surface.");
                     return;
                 }
-                anchor = result.value;
+                anchor = placed;
                 PlacementRevision++;
                 if (!CreateVisual(presetId))
                 {
@@ -589,7 +595,8 @@ namespace Tagtag.AR
             }
             catch (Exception)
             {
-                if (attempt == generation) ClearPlacement();
+                if (attempt != generation || !this) return;
+                ClearPlacement();
                 SetStatus("Could not attach there. Choose another surface.");
             }
             finally { if (attempt == generation) { busy = false; Changed?.Invoke(); } }
@@ -598,23 +605,30 @@ namespace Tagtag.AR
         private static bool Tracked(ARPlane plane) => plane != null &&
             plane.trackingState == TrackingState.Tracking && plane.subsumedBy == null;
 
-        private bool TrySurface(Vector2 point, out Pose pose)
+        private bool TrySurface(Vector2 point, out Pose pose, out ARPlane surface)
         {
             pose = default;
+            surface = null;
             if (camera == null || planes == null || raycasts == null) return false;
             float nearest = camera.farClipPlane;
-            bool found = false;
+            ARPlane nearestPlane = null;
+            Pose nearestPose = default;
+            void Consider(ARPlane plane, Pose candidate)
+            {
+                float depth = camera.WorldToViewportPoint(candidate.position).z;
+                if (!(depth >= camera.nearClipPlane && depth < nearest)) return;
+                nearest = depth;
+                nearestPose = candidate;
+                nearestPlane = plane;
+            }
+
             // Native hits can include a newly detected or expanded polygon between guide updates.
             if (raycasts.Raycast(point, hits, TrackableType.PlaneWithinPolygon))
             {
                 foreach (var hit in hits)
                 {
-                    if (!Tracked(planes.GetPlane(hit.trackableId))) continue;
-                    float depth = camera.WorldToViewportPoint(hit.pose.position).z;
-                    if (depth < camera.nearClipPlane || depth >= nearest) continue;
-                    pose = hit.pose;
-                    nearest = depth;
-                    found = true;
+                    var plane = planes.GetPlane(hit.trackableId);
+                    if (Tracked(plane)) Consider(plane, hit.pose);
                 }
             }
 
@@ -630,15 +644,10 @@ namespace Tagtag.AR
                     var plane = planes.GetPlane(entry.Key);
                     if (!Tracked(plane)) continue;
                     var tracked = new Pose(plane.transform.position, plane.transform.rotation);
-                    if (!hatch.Builder.TryHit(ray, tracked, Time.unscaledTime, out var hit)) continue;
-                    float depth = camera.WorldToViewportPoint(hit.position).z;
-                    if (depth < camera.nearClipPlane || depth >= nearest) continue;
-                    pose = hit;
-                    nearest = depth;
-                    found = true;
+                    if (hatch.Builder.TryHit(ray, tracked, Time.unscaledTime, out var hit)) Consider(plane, hit);
                 }
             }
-            if (!found) return false;
+            if (nearestPlane == null) return false;
 #if UNITY_IOS && !UNITY_EDITOR
             if (ArKit != null)
             {
@@ -647,6 +656,8 @@ namespace Tagtag.AR
                 if (depth > 0f && nearest > depth + Mathf.Max(0.05f, depth * 0.05f)) return false;
             }
 #endif
+            surface = nearestPlane;
+            pose = nearestPose;
             return true;
         }
 
