@@ -1,5 +1,15 @@
 # Device verification
 
+## Floor sticker alignment — 2026-12-19
+
+On the iPhone 15 Pro Max, the owner reported that the whole sticker slid relative to the floor during upward tilt and caught up when motion stopped. The previous build sampled the latest camera pose separately from the video frame. The test reproduces one possible cause. Live frame timing from the phone was unavailable.
+
+In Unity, a one-frame offset at 60 Hz and one degree of tilt per frame displaced a fixed floor point by 29 pixels on a 1080 × 1920 portrait target. With timestamp matching, the point stayed within 0.1 pixel of its expected projection over 15 simulated frames. Separate tests covered skipped samples, repeated images and interruptions.
+
+Unity 6000.5.5f1 passed all 247 Edit Mode and 49 Play Mode tests. A signed Debug build from `c0d91dc` passed ARKit export, Xcode compilation and signature verification. It was installed in place on the same iPhone 15 Pro Max running iOS 27.2.1 with the 0.4.0 beta API. CoreDevice confirmed that the new executable launched and remained running. The version stayed 0.4.0 (9). Live tilt alignment still needs a physical retest.
+
+To retest, place a sticker across a floor seam, tilt the phone up without touching the screen, hold still, then tilt back down. Watch for motion relative to the seam both during and after the tilt. Repeat with a vertical edge on a wall.
+
 ## Surface detection and placement — 2026-12-19
 
 Source through `efe1d74` passed 243 Edit Mode tests and 49 graphics Play Mode tests in Unity 6000.5.5f1. ARKit preparation, iOS export and an unsigned Debug build for arm64 iPhone succeeded. The built app contains both AR shaders and the native plane attachment and depth functions.
