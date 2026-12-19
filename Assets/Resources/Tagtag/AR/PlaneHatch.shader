@@ -15,6 +15,7 @@ Shader "Tagtag/PlaneHatch"
             #pragma vertex vert
             #pragma fragment frag
             #include "UnityCG.cginc"
+            #include "SurfaceProjection.cginc"
 
             struct Input
             {
@@ -29,7 +30,7 @@ Shader "Tagtag/PlaneHatch"
             Interpolated vert(Input input)
             {
                 Interpolated output;
-                output.position = UnityObjectToClipPos(input.vertex);
+                output.position = ProjectSurface(input.vertex);
                 float3 world = mul(unity_ObjectToWorld, input.vertex).xyz;
                 output.planeMeters = float2(world.x + world.y, world.z);
                 return output;

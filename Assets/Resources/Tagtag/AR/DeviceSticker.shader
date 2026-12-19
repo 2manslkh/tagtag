@@ -18,6 +18,7 @@ Shader "Tagtag/DeviceSticker"
             #pragma vertex vert
             #pragma fragment frag
             #include "UnityCG.cginc"
+            #include "SurfaceProjection.cginc"
             #include "StickerSurface.cginc"
             sampler2D _MainTex;
             float _Finish,_Pattern;
@@ -25,16 +26,7 @@ Shader "Tagtag/DeviceSticker"
             v2f vert(appdata_base v)
             {
                 v2f o;
-                float3 viewPosition = UnityObjectToViewPos(v.vertex);
-                o.vertex = UnityViewToClipPos(viewPosition);
-                // LiDAR can put the supporting surface just in front of its ink.
-                // Bias only depth so the sticker retains its anchored screen position.
-                if (-viewPosition.z > _ProjectionParams.y)
-                {
-                    viewPosition.z = min(viewPosition.z + 0.02, -_ProjectionParams.y);
-                    float4 depthPosition = UnityViewToClipPos(viewPosition);
-                    o.vertex.z = depthPosition.z / depthPosition.w * o.vertex.w;
-                }
+                o.vertex = ProjectSurface(v.vertex);
                 o.uv = v.texcoord;
                 float3 view=normalize(ObjSpaceViewDir(v.vertex));o.tilt=view.xy;return o;
             }

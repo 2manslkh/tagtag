@@ -399,6 +399,47 @@ namespace Tagtag.AR.PlayMode.Tests
             }
         }
 
+        [Test]
+        public void YellowHatchSurvivesTableDepthNoiseButHidesBehindObjects()
+        {
+            var cameraObject = new GameObject("Hatch depth camera");
+            var hatch = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            var backdrop = new Material(Shader.Find("Unlit/Color")) { color = Color.black };
+            var surface = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            var sample = new Texture2D(1, 1);
+            var target = new RenderTexture(32, 32, 24);
+            var previousTarget = RenderTexture.active;
+            try
+            {
+                var camera = cameraObject.AddComponent<Camera>();
+                camera.enabled = false;
+                camera.targetTexture = target;
+                camera.farClipPlane = 5f;
+                camera.clearFlags = CameraClearFlags.SolidColor;
+                camera.backgroundColor = Color.black;
+                target.Create();
+                surface.GetComponent<Renderer>().sharedMaterial = backdrop;
+                hatch.GetComponent<Renderer>().sharedMaterial = Resources.Load<Material>("Tagtag/AR/PlaneHatch");
+                foreach (float depth in new[] { .008f, -.008f, .008f, -.08f })
+                {
+                    surface.transform.position = Vector3.forward * depth;
+                    var pixel = RenderCenter(camera, sample, Vector3.back, Quaternion.identity);
+                    Assert.That(pixel.r - pixel.b, depth > -.02f ? Is.GreaterThan(.02f) : Is.LessThan(.01f),
+                        $"Unexpected yellow overlay at surface depth offset {depth} m.");
+                }
+            }
+            finally
+            {
+                RenderTexture.active = previousTarget;
+                Object.DestroyImmediate(cameraObject);
+                Object.DestroyImmediate(hatch);
+                Object.DestroyImmediate(backdrop);
+                Object.DestroyImmediate(surface);
+                Object.DestroyImmediate(sample);
+                Object.DestroyImmediate(target);
+            }
+        }
+
         private static Color RenderCenter(Camera camera, Texture2D sample, Vector3 position, Quaternion rotation)
         {
             camera.transform.SetPositionAndRotation(position, rotation);
