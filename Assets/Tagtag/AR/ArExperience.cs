@@ -593,29 +593,59 @@ namespace Tagtag.AR
             finally { if (attempt == generation) { busy = false; Changed?.Invoke(); } }
         }
 
+        private static bool Tracked(ARPlane plane) => plane != null &&
+            plane.trackingState == TrackingState.Tracking && plane.subsumedBy == null;
+
         private bool TrySurface(Vector2 point, out Pose pose)
         {
             pose = default;
-            if (raycasts == null || planes == null ||
-                !raycasts.Raycast(point, hits, TrackableType.PlaneWithinPolygon)) return false;
-            foreach (var hit in hits)
+            if (camera == null || planes == null || raycasts == null) return false;
+            float nearest = camera.farClipPlane;
+            bool found = false;
+            // Native hits can include a newly detected or expanded polygon between guide updates.
+            if (raycasts.Raycast(point, hits, TrackableType.PlaneWithinPolygon))
             {
-                var plane = planes.GetPlane(hit.trackableId);
-                if (plane == null || plane.trackingState != TrackingState.Tracking || plane.subsumedBy != null) continue;
-#if UNITY_IOS && !UNITY_EDITOR
-                if (ArKit != null && camera != null)
+                foreach (var hit in hits)
                 {
-                    float depth = TagtagSurfaceDepth(ArKit.nativePtr, point.x / Screen.width,
-                        1f - point.y / Screen.height, Screen.width, Screen.height);
-                    float hitDepth = camera.WorldToViewportPoint(hit.pose.position).z;
-                    // Allow plane refinement and depth noise. Reject an occluded plane.
-                    if (depth > 0f && hitDepth > depth + Mathf.Max(0.05f, depth * 0.05f)) continue;
+                    if (!Tracked(planes.GetPlane(hit.trackableId))) continue;
+                    float depth = camera.WorldToViewportPoint(hit.pose.position).z;
+                    if (depth < camera.nearClipPlane || depth >= nearest) continue;
+                    pose = hit.pose;
+                    nearest = depth;
+                    found = true;
                 }
-#endif
-                pose = hit.pose;
-                return true;
             }
-            return false;
+
+            // ARKit may briefly omit an intersection while it refines the boundary.
+            // Only use a visible guide backed by a still-tracked plane.
+            if (anchor == null)
+            {
+                var ray = camera.ScreenPointToRay(point);
+                foreach (var entry in surfaceHatches)
+                {
+                    var hatch = entry.Value;
+                    if (hatch.Renderer == null || !hatch.Renderer.enabled) continue;
+                    var plane = planes.GetPlane(entry.Key);
+                    if (!Tracked(plane)) continue;
+                    var tracked = new Pose(plane.transform.position, plane.transform.rotation);
+                    if (!hatch.Builder.TryHit(ray, tracked, Time.unscaledTime, out var hit)) continue;
+                    float depth = camera.WorldToViewportPoint(hit.position).z;
+                    if (depth < camera.nearClipPlane || depth >= nearest) continue;
+                    pose = hit;
+                    nearest = depth;
+                    found = true;
+                }
+            }
+            if (!found) return false;
+#if UNITY_IOS && !UNITY_EDITOR
+            if (ArKit != null)
+            {
+                float depth = TagtagSurfaceDepth(ArKit.nativePtr, point.x / Screen.width,
+                    1f - point.y / Screen.height, Screen.width, Screen.height);
+                if (depth > 0f && nearest > depth + Mathf.Max(0.05f, depth * 0.05f)) return false;
+            }
+#endif
+            return true;
         }
 
         public bool TryCollectAt(Vector2 screenPoint)

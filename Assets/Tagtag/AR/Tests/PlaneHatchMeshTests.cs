@@ -116,6 +116,37 @@ namespace Tagtag.AR.Tests
             finally { Object.DestroyImmediate(mesh); }
         }
 
+        [TestCase(0f)]
+        [TestCase(90f)]
+        public void TapHitsTheVisibleTrackedPolygonDuringABoundaryRefresh(float tilt)
+        {
+            var hatch = new PlaneHatchMesh();
+            var mesh = new Mesh();
+            var surface = new Pose(new Vector3(1f, .9f, 2f), Quaternion.Euler(tilt, 30f, 0f));
+            var normal = surface.rotation * Vector3.up;
+            var target = surface.position + surface.rotation * new Vector3(.5f, 0f, .5f);
+            var tap = new Ray(target + normal, -normal);
+            using var boundary = new NativeArray<Vector2>(new[]
+            {
+                Vector2.zero, new Vector2(2f, 0f), new Vector2(2f, 1f),
+                Vector2.one, new Vector2(1f, 2f), new Vector2(0f, 2f)
+            }, Allocator.Temp);
+            try
+            {
+                Assert.IsTrue(hatch.Observe(TrackingState.Tracking, surface, boundary, mesh, 1f));
+                Assert.IsTrue(hatch.Observe(TrackingState.Tracking, surface, default, mesh, 1.1f));
+                Assert.IsTrue(hatch.TryHit(tap, surface, 1.1f, out var hit));
+                Assert.That(Vector3.Distance(hit.position, target), Is.LessThan(.0001f));
+                Assert.That(Vector3.Angle(hit.rotation * Vector3.up, normal), Is.LessThan(.01f));
+                var notch = new Ray(tap.origin + surface.rotation * new Vector3(1f, 0f, 1f), -normal);
+                Assert.IsFalse(hatch.TryHit(notch, surface, 1.1f, out _));
+                var moved = new Pose(surface.position + normal * .1f, surface.rotation);
+                Assert.IsFalse(hatch.TryHit(tap, moved, 1.1f, out _));
+                Assert.IsFalse(hatch.TryHit(tap, surface, 1.5f, out _));
+            }
+            finally { Object.DestroyImmediate(mesh); }
+        }
+
         [Test]
         public void IncompleteBoundaryPreservesLastValidTabletop()
         {

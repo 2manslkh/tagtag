@@ -10,6 +10,7 @@ namespace Tagtag.AR
     {
         private const float Epsilon = 0.000001f;
         private const float EdgeTolerance = 0.006f;
+        private const float MaxAgeSeconds = 0.3f;
         private Mesh lastMesh;
         private readonly List<Vector2> outline = new List<Vector2>(32);
         private readonly List<Vector2> points = new List<Vector2>(32);
@@ -25,10 +26,44 @@ namespace Tagtag.AR
             if (tracking == TrackingState.None) lastValidAt = float.NegativeInfinity;
             if (tracking == TrackingState.Tracking && Rebuild(boundary, mesh, pose))
                 lastValidAt = now;
-            return now - lastValidAt <= .3f;
+            return now - lastValidAt <= MaxAgeSeconds;
         }
 
         public bool Rebuild(NativeArray<Vector2> boundary, Mesh mesh) => Rebuild(boundary, mesh, Pose.identity);
+
+        public bool TryHit(Ray ray, Pose tracked, float now, out Pose hit)
+        {
+            hit = default;
+            if (now - lastValidAt > MaxAgeSeconds) return false;
+            var normal = SurfacePose.rotation * Vector3.up;
+            var currentNormal = tracked.rotation * Vector3.up;
+            if (Vector3.Angle(normal, currentNormal) >= 10f ||
+                !new Plane(normal, SurfacePose.position).Raycast(ray, out var distance)) return false;
+
+            var point = ray.GetPoint(distance);
+            var local = Quaternion.Inverse(SurfacePose.rotation) * (point - SurfacePose.position);
+            if (!Contains(new Vector2(local.x, local.z))) return false;
+
+            // Use the visible footprint but stay on the current tracked surface.
+            if (!new Plane(currentNormal, tracked.position).Raycast(ray, out var currentDistance) ||
+                Mathf.Abs(currentDistance - distance) > .03f) return false;
+            hit = new Pose(ray.GetPoint(currentDistance), tracked.rotation);
+            return true;
+        }
+
+        private bool Contains(Vector2 point)
+        {
+            var inside = false;
+            var previous = outline[outline.Count - 1];
+            foreach (var vertex in outline)
+            {
+                if ((previous.y > point.y) != (vertex.y > point.y) &&
+                    point.x < previous.x + (vertex.x - previous.x) * (point.y - previous.y) / (vertex.y - previous.y))
+                    inside = !inside;
+                previous = vertex;
+            }
+            return inside;
+        }
 
         private bool MatchesOutline(NativeArray<Vector2> boundary, Pose pose)
         {
