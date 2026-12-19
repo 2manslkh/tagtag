@@ -51,6 +51,22 @@ namespace Tagtag.AR.Tests
             Assert.That(PlacementFlow.ScanState(true, true, true, false, true), Is.EqualTo(PlacementScanState.FindingSurface));
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void StickerStartsUprightAndFlushRegardlessOfThePlanesLocalAxes(bool wall)
+        {
+            var normal = wall ? Vector3.back : Vector3.up;
+            var top = wall ? Vector3.up : Vector3.forward;
+            var plane = new Pose(new Vector3(.2f, .4f, 1f),
+                Quaternion.LookRotation(-top, normal));
+            var camera = wall ? Quaternion.identity : Quaternion.Euler(60f, 0f, 0f);
+            var anchor = PlacementFlow.StickerPose(plane, camera);
+            var artwork = anchor.rotation * Quaternion.Euler(90f, 0f, 0f);
+            Assert.AreEqual(plane.position, anchor.position);
+            Assert.That(Vector3.Dot(artwork * Vector3.up, top), Is.GreaterThan(.999f));
+            Assert.That(Vector3.Dot(artwork * Vector3.back, normal), Is.GreaterThan(.999f));
+        }
+
         [TestCase(.005f)]
         [TestCase(-.025f)]
         public void DragMovesAlongTheOriginalPlaneOnly(float sampledHeight)

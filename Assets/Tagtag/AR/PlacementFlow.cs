@@ -37,6 +37,15 @@ namespace Tagtag.AR
             return surface ? PlacementScanState.SurfaceReady : PlacementScanState.FindingSurface;
         }
 
+        public static Pose StickerPose(Pose surface, Quaternion cameraRotation)
+        {
+            // The quad's top points along the anchor's forward axis after the 90° lay-flat rotation.
+            var normal = surface.rotation * Vector3.up;
+            var top = Vector3.ProjectOnPlane(cameraRotation * Vector3.up, normal);
+            if (top.sqrMagnitude < .0001f) top = Vector3.Cross(cameraRotation * Vector3.right, normal);
+            return new Pose(surface.position, Quaternion.LookRotation(top, normal));
+        }
+
         public static bool TryMoveOnOriginalPlane(Pose original, Pose hit, out Vector3 position)
         {
             position = default;

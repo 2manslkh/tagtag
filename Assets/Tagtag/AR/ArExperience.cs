@@ -217,7 +217,7 @@ namespace Tagtag.AR
                     "No surface here yet. Try a wall or table with more detail.");
                 return;
             }
-            PlaceAnchor(pose);
+            PlaceAnchor(PlacementFlow.StickerPose(pose, camera.transform.rotation));
         }
 
         public void AdjustPlacement(float widthMeters, float rotationDegrees, Vector2? screenPoint = null)
