@@ -2,6 +2,8 @@
 
 ## v0.4.1 (10) — 2026-12-19
 
+App Store Connect showed [0.4.1 (10)](https://appstoreconnect.apple.com/apps/6816329625/testflight/ios/95e6d1a9-8036-409d-ad47-b8b9d8a09b29) as **Waiting for Review** in **tagtag Public Beta** on 19 December at 12:18 pm Singapore time. Automatic tester notifications were enabled. The [public invitation](https://testflight.apple.com/join/cUnAbdSY) is unchanged. External testers need Apple’s approval to install this update.
+
 This iPhone update focuses on placing stickers on floors, walls and tables.
 
 - The yellow guide stays steadier while the phone refines a surface. Taps near an updated edge can use the latest tracked boundary.
@@ -12,7 +14,14 @@ This iPhone update focuses on placing stickers on floors, walls and tables.
 
 Place a sticker across a floor seam, then slowly tilt the phone up and back down. Check whether the sticker stays whole and lined up with the seam. Repeat on a wall or table. If you see flickering, sliding or clipping, include your iPhone model and the surface in your feedback.
 
-This build uses the [same separate beta API as 0.4.0](#beta-configuration). The [device log](DEVICE_VERIFICATION.md) covers the development build and the remaining live checks.
+### Release checks
+
+Xcode uploaded [release commit 18b2213](https://github.com/2manslkh/tagtag/tree/v0.4.1) on 19 December at 12:14 pm Singapore time. The archive is `Build/Beta/tagtag-0.4.1-10-release.xcarchive`. The only change to the Unity project in the isolated build copy was the [beta API override used by 0.4.0](#beta-configuration).
+
+- Unity 6000.5.5f1 passed 253 Edit Mode and 50 graphics Play Mode tests. The backend passed 57 tests and the separate Firebase emulator check. The beta API returned 200 for health and 401 for a signed-out collection request.
+- ARKit preparation, iOS export, Release archive and signature checks passed. The archive contains the expected bundle ID and version, sign-in settings, usage descriptions, 13 map presets, AR shaders and beta API URL.
+- The encryption responses match 0.4.0. The app uses standard encryption in addition to Apple’s operating system. The France distribution answer was No for this TestFlight release. No App Store availability settings changed.
+- Xcode reported that ARKit excludes Vision Pro and that UnityRuntime lacks a dSYM. Some runtime crash frames may lack symbol names. The [device log](DEVICE_VERIFICATION.md) covers the development build and remaining live checks.
 
 ## v0.4.0 (9) — 2026-12-17
 
