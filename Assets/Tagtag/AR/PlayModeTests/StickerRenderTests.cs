@@ -400,6 +400,69 @@ namespace Tagtag.AR.PlayMode.Tests
         }
 
         [Test]
+        public void TiltingUpKeepsBothEndsOfFloorStickerVisibleThroughSmallFloorCorrections()
+        {
+            var cameraObject = new GameObject("Floor camera");
+            var sticker = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            var floor = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            var material = new Material(Resources.Load<Material>("Tagtag/AR/DeviceSticker"));
+            var ink = new Texture2D(1, 1);
+            var sample = new Texture2D(1, 1);
+            var target = new RenderTexture(264, 572, 24);
+            var previousTarget = RenderTexture.active;
+            try
+            {
+                var camera = cameraObject.AddComponent<Camera>();
+                camera.enabled = false;
+                camera.targetTexture = target;
+                camera.nearClipPlane = .05f;
+                camera.farClipPlane = 30f;
+                camera.transform.position = new Vector3(0f, 1.4f, -1.4f);
+                target.Create();
+                ink.SetPixel(0, 0, Color.green);
+                ink.Apply();
+                material.mainTexture = ink;
+                sticker.GetComponent<Renderer>().sharedMaterial = material;
+                sticker.transform.SetPositionAndRotation(Vector3.up * PlacementFlow.StickerSurfaceOffset,
+                    Quaternion.Euler(90f, 0f, 0f));
+                sticker.transform.localScale = Vector3.one * .2f;
+                floor.transform.localScale = Vector3.one * 6f;
+
+                // Model a slightly tilted depth estimate. Keep the sticker and its anchor fixed.
+                floor.transform.rotation = Quaternion.Euler(93f, 0f, 0f);
+                void CheckFloor(float pitch, float height, bool visible)
+                {
+                    camera.transform.rotation = Quaternion.Euler(pitch, 0f, 0f);
+                    floor.transform.position = Vector3.up * height;
+                    camera.Render();
+                    foreach (var z in new[] { .32f, 0f, -.32f })
+                    {
+                        var pixel = camera.WorldToScreenPoint(sticker.transform.TransformPoint(0f, z, 0f));
+                        Assert.That(IsGreen(ReadPixel(target, sample, (int)pixel.x, (int)pixel.y)),
+                            Is.EqualTo(visible), $"Pitch {pitch}, depth offset {height}, artwork row {z}");
+                    }
+                }
+
+                CheckFloor(45f, .008f, true);
+                CheckFloor(40f, .016f, true);
+                CheckFloor(32f, .035f, true);
+                CheckFloor(32f, .16f, false);
+                CheckFloor(45f, .008f, true);
+            }
+            finally
+            {
+                RenderTexture.active = previousTarget;
+                Object.DestroyImmediate(cameraObject);
+                Object.DestroyImmediate(sticker);
+                Object.DestroyImmediate(floor);
+                Object.DestroyImmediate(material);
+                Object.DestroyImmediate(ink);
+                Object.DestroyImmediate(sample);
+                Object.DestroyImmediate(target);
+            }
+        }
+
+        [Test]
         public void YellowHatchSurvivesTableDepthNoiseButHidesBehindObjects()
         {
             var cameraObject = new GameObject("Hatch depth camera");
