@@ -51,8 +51,8 @@ namespace Tagtag.UI
             else
             {
                 if (!PaperFlow.HasPlacementSelection(controller.State)) return;
+                // The guide refreshes less often than touches. Place checks the actual hit at release.
                 placementTap.Begin(evt.pointerId, evt.position, Time.unscaledTime);
-                if (!ar.HasPlacementSurface) placementTap.Cancel();
             }
             cameraSurface.CapturePointer(evt.pointerId);
             evt.StopPropagation();
@@ -97,7 +97,7 @@ namespace Tagtag.UI
                 evt.StopPropagation();
                 return;
             }
-            if (!tapped || !CameraInputReady(ar) || !ar.IsTracking || !ar.HasPlacementSurface ||
+            if (!tapped || !CameraInputReady(ar) || !ar.IsTracking ||
                 ar.HasPlacementPreview || !PaperFlow.HasPlacementSelection(controller.State) ||
                 !cameraSurface.worldBound.Contains(evt.position)) return;
             ar.Place(PaperCameraBounds.ToScreenPoint(evt.position, root.worldBound,

@@ -335,7 +335,10 @@ namespace Tagtag.Tests
             Assert.That(controller.Camera.PlaceCalls, Is.Zero, "Touches behind the inventory must not place a sticker.");
             Submit("Close");
             yield return new WaitForSecondsRealtime(.4f);
+            controller.Camera.HasPlacementSurface = false;
             yield return TapCameraSurface();
+            Assert.That(controller.Camera.PlaceCalls, Is.EqualTo(1),
+                "A stale scan indicator must not swallow a tap before AR can check the touched point.");
             controller.Camera.ScanState = PlacementScanState.Placed;
             controller.Notify();
             yield return Capture("camera-adjusting-preview");
