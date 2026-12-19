@@ -300,6 +300,7 @@ namespace Tagtag.Tests
                 label.text != null && label.text.StartsWith("Choose a photo library image")), Is.False);
             Submit("Back to stickers");
             yield return Capture("camera-inventory-return");
+            controller.Camera.Status = "Move slowly sideways. Keep a well-lit edge in view.";
             Submit("Inventory Taggi pose 2");
             yield return Capture("camera-finding-surface");
             Assert.That(controller.State.selectedPreset, Is.EqualTo("taggi-2"));
@@ -308,7 +309,8 @@ namespace Tagtag.Tests
             Assert.That(document.rootVisualElement.Q<PaperScanProgress>("STICK scan progress").Progress, Is.EqualTo(0f).Within(.001f));
             Assert.That(document.rootVisualElement.Q("STICK scan progress").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
             var scanRecovery = document.rootVisualElement.Q<Label>("STICK scan recovery");
-            Assert.That(scanRecovery.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            Assert.That(scanRecovery.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(scanRecovery.text, Is.EqualTo(controller.Camera.Status));
             controller.Camera.IsTracking = false;
             controller.Notify();
             yield return new WaitForSecondsRealtime(.4f);
@@ -317,15 +319,21 @@ namespace Tagtag.Tests
             controller.Camera.IsTracking = true;
             controller.Notify();
             yield return new WaitForSecondsRealtime(.4f);
-            Assert.That(scanRecovery.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            Assert.That(scanRecovery.text, Is.EqualTo(controller.Camera.Status));
             Assert.That(controller.Camera.PlaceCalls, Is.Zero, "Selecting inventory art must not place it automatically.");
             Assert.That(document.rootVisualElement.Q<Button>("STICK Write note"), Is.Null);
             Assert.That(document.rootVisualElement.Q<Button>("Cancel placement"), Is.Null);
             Assert.That(inventory.enabledInHierarchy, Is.False, "STICK waits for Scan ready and capture readiness.");
             controller.Camera.HasPlacementSurface = true;
             controller.Camera.ScanState = PlacementScanState.SurfaceReady;
+            controller.Camera.Status = "Tap the yellow area to place your sticker.";
             controller.Notify();
             yield return Capture("camera-surface-ready");
+            Assert.That(scanRecovery.text, Is.EqualTo(controller.Camera.Status));
+            controller.Camera.Status = "Try another spot inside the yellow area.";
+            controller.Notify();
+            yield return new WaitForSecondsRealtime(.2f);
+            Assert.That(scanRecovery.text, Is.EqualTo(controller.Camera.Status));
             Assert.That(document.rootVisualElement.Q<Label>("STICK scan label").text, Is.EqualTo("Place sticker"));
             Assert.That(document.rootVisualElement.Q<PaperScanProgress>("STICK scan progress").Progress, Is.EqualTo(1f / 3f).Within(.001f));
             AssertCenteredStickControls();
@@ -1253,7 +1261,7 @@ namespace Tagtag.Tests
             public bool InteractionBlocked { get; private set; }
             public Rect CameraRect { get; private set; }
             public int PlaceCalls { get; private set; }
-            public string Status => "Move slowly to scan the surroundings.";
+            public string Status { get; set; } = "Move slowly to scan the surroundings.";
             public void Enter() { CameraPresentation = CameraPresentationState.Preparing; }
             public void Exit() { CameraPresentation = CameraPresentationState.Inactive; }
             public void SelectPreset(string presetId) { HasPlacementPreview = false; }

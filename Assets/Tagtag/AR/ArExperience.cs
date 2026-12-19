@@ -37,6 +37,8 @@ namespace Tagtag.AR
         public PlacementScanState ScanState => PlacementFlow.ScanState(IsTracking, HasPlacementSurface,
             anchor != null && visual != null, HasTrackedPlacement, MapReady && ReferencePhotoSceneReady());
         public bool HasPlacementSurface { get; private set; }
+        private string SurfaceHint => HasPlacementSurface ? "Tap the yellow area to place your sticker." :
+            "Move slowly sideways. Keep a well-lit edge in view.";
         public bool HasPlacementPreview => !recovered && anchor != null && visual != null;
         public bool PlacementBusy => busy;
         public float PlacementWidthMeters => widthMeters;
@@ -130,7 +132,7 @@ namespace Tagtag.AR
             {
                 StartCamera();
                 SetStatus(string.IsNullOrEmpty(presetId) ? "Look around to discover a sticker." :
-                    "Move slowly until a surface appears, then tap to place.");
+                    SurfaceHint);
             }
         }
 
@@ -161,7 +163,7 @@ namespace Tagtag.AR
             twistDegrees = 0f;
             nextSurfaceUpdate = 0f;
             if (presetId == null) SetStatus("Choose a sticker to place.");
-            else SetStatus("Move slowly until a surface appears, then tap to place.");
+            else SetStatus(SurfaceHint);
             UpdatePlacementGuidance();
         }
 
@@ -171,7 +173,7 @@ namespace Tagtag.AR
             if (design == null || string.IsNullOrEmpty(design.id) || texture == null) return;
             customArtwork = texture;
             presetId = "design:" + design.id;
-            SetStatus("Move slowly until a surface appears, then tap to place.");
+            SetStatus(SurfaceHint);
             UpdatePlacementGuidance();
         }
         public void SuspendForCreation(bool value)
@@ -211,7 +213,8 @@ namespace Tagtag.AR
             }
             if (!TrySurface(screenPoint, out var pose))
             {
-                SetStatus("No surface here yet. Aim at a textured wall or table.");
+                SetStatus(HasPlacementSurface ? "Try another spot inside the yellow area." :
+                    "No surface here yet. Try a wall or table with more detail.");
                 return;
             }
             PlaceAnchor(pose);
@@ -528,9 +531,8 @@ namespace Tagtag.AR
         {
             if (HasPlacementSurface == available) return;
             HasPlacementSurface = available;
-            if (active && !paused && !busy && anchor == null && presetId != null && !placementFlow.IsBlocked)
-                SetStatus(available ? "Surface found. Tap it to place your sticker." :
-                    "Move slowly until a surface appears, then tap to place.");
+            if (active && !paused && !busy && anchor == null && presetId != null)
+                SetStatus(SurfaceHint);
             else Changed?.Invoke();
         }
 
@@ -1147,7 +1149,7 @@ namespace Tagtag.AR
                         Status.StartsWith("Camera could not start", StringComparison.Ordinal))
                     {
                         SetStatus(string.IsNullOrEmpty(presetId) ? "Look around to discover a sticker." :
-                            "Move slowly until a surface appears, then tap to place.");
+                            SurfaceHint);
                         return;
                     }
                     break;

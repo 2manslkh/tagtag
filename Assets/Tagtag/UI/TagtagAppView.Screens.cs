@@ -429,6 +429,9 @@ namespace Tagtag.UI
                 (ar.CameraPresentation == CameraPresentationState.Interrupted ||
                  ar.CameraPresentation == CameraPresentationState.Live && !ar.IsTracking);
             stickScanRecovery.text = trackingPaused ? "Tracking paused. Move slowly to resume." : "";
+            if (selected && ar?.CameraPresentation == CameraPresentationState.Live && ar.IsTracking &&
+                !ar.HasPlacementPreview && !state.hasCapturedSpot && !state.hasPendingPublication)
+                stickScanRecovery.text = ar.Status ?? placement.Guidance;
             if (!trackingPaused && selected && ar?.ScanState == PlacementScanState.Placed)
                 stickScanRecovery.text = "Scan a wider area with nearby edges and objects. STICK unlocks when the map is verified.";
             if (!selected && state.selected != null && ar != null)
