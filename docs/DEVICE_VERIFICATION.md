@@ -6,7 +6,9 @@ In the iPhone 15 Pro Max recording, a straight edge cuts through the sticker at 
 
 With the anchor fixed, the Unity render test reproduced clipping at 40° with a simulated floor height error of 1.6 cm. After adjusting the depth tolerance, three sample points across the artwork stayed visible through the tilt. A foreground surface 16 cm above the sticker still hid it. When depth is available, capture also checks for an obstruction at the sticker's center. The [scan guidance](verification/surface-placement/camera-adjusting-preview.png) shows the simulated camera screen.
 
-Unity 6000.5.5f1 passed 253 Edit Mode and 50 Play Mode tests. ARKit preparation, iOS export, Xcode Debug build and signature verification passed for 0.4.0 (9) using the beta API. Physical verification of the clipping fix is pending. Repeat the tilt test below, cover the sticker's center with an object clearly in front of it, then uncover it. Confirm that STICK pauses during obstruction and the captured photo shows the sticker.
+Unity 6000.5.5f1 passed 253 Edit Mode and 50 Play Mode tests. ARKit preparation, iOS export, Xcode Debug build and signature verification passed for 0.4.0 (9) using the beta API. The signed build with changes through `9243f4d` was installed over the development copy on the iPhone 15 Pro Max running iOS 27.2.1. CoreDevice confirmed that the process launched from the updated bundle and stayed running after startup.
+
+Live clipping and capture checks are pending. Repeat the tilt test below, cover the sticker's center with an object clearly in front of it, then uncover it. Confirm that STICK pauses during obstruction and the captured photo shows the sticker.
 
 ## Floor sticker alignment — 2026-12-19
 
